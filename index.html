@@ -12,7 +12,7 @@
 <meta property="og:url" content="https://wondercabinet.space">
 <meta property="og:image" content="" id="og-image-meta">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="assets/app.css?v=121">
+<link rel="stylesheet" href="assets/app.css?v=122">
 <link rel="stylesheet" href="assets/hover.css?v=4" />
 </head>
 <body data-view="list">
@@ -3012,11 +3012,32 @@ function renderFeatured(){
       ? `<div class="gs-card gs-card-upnext" aria-hidden="true"><div class="gs-card-inner"><div class="gs-c-meta"><span class="en-only">Selected</span><span class="ar-only ar" dir="rtl">مختارة</span></div><h3 class="gs-c-title"><span class="en-only">Coming up →</span><span class="ar-only ar" dir="rtl">← قريباً</span></h3></div></div>` + comingEvs.map(_gsEventCard).join("")
       : "";
     track.innerHTML = mainHtml + secondaryHtml + comingHtml;
+    // Nothing programmed at all -> About takes the rail's place. It switches
+    // back by itself once there is at least one event to show.
+    const isEmpty = !evs.length && !secondaryEvs.length && !comingEvs.length;
+    if (isEmpty && topbarEl) topbarEl.classList.remove("gs-has-issue-bg");
+    _gsAboutLead(isEmpty);
+  }
+
+  // Moves the one #about section between its usual spot (after Current
+  // exhibitions) and the top of the homepage, hiding the empty rail.
+  function _gsAboutLead(lead){
+    const about = document.getElementById("about");
+    if (!about) return;
+    outer.hidden = lead;
+    if (lead === about.classList.contains("about-lead")) return;
+    about.classList.toggle("about-lead", lead);
+    if (lead) document.getElementById("gscroll").before(about);
+    else document.getElementById("cx-section").after(about);
+    // Moving a <video> in the DOM pauses it, so restart it.
+    const v = document.getElementById("about-video");
+    if (v && v.getAttribute("src")){ const p = v.play(); if (p && p.catch) p.catch(() => {}); }
   }
 
   function renderProjectMode(){
     const p = PROJECTS[0];
     if (!p) return renderWeekMode();
+    _gsAboutLead(false);
     const evs = ALL.filter(ev => ev.relatedProject && ev.relatedProject.slug === p.slug);
     sticky.style.setProperty("--gs-bg", "#c8a0f0");
     sticky.style.setProperty("--gs-fg", "#241b4a");
@@ -3037,6 +3058,7 @@ function renderFeatured(){
   function renderResidencyMode(){
     const r = RESIDENCIES[0];
     if (!r) return renderWeekMode();
+    _gsAboutLead(false);
     sticky.style.setProperty("--gs-bg", "#00d26a");
     sticky.style.setProperty("--gs-fg", "#04231a");
     kicker.innerHTML = `<span class="en-only">Residency</span><span class="ar-only ar" dir="rtl">إقامة</span>`;

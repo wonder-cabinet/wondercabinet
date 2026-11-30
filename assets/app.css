@@ -3560,6 +3560,9 @@ html[data-lang="ar"] .about-kicker{ text-align: right; direction: rtl; }
   text-transform: uppercase; overflow-wrap: break-word;
 }
 .about-text.ar{ font-family: var(--ff-ar); font-weight: 400; font-style: italic; text-transform: none; line-height: 1.3; }
+/* Homepage with nothing programmed: About fills the first screen. */
+.gs-outer[hidden]{ display: none; }
+.about-home.about-lead{ min-height: calc(100vh - 54px); min-height: calc(100svh - 54px); border-top: 0; }
 @media (max-width: 560px){
   .about-home{ min-height: 0; }
   .about-inner{ padding: 48px 24px; }
