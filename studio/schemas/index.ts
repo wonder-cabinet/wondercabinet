@@ -15,6 +15,7 @@ import {
 } from './objects/contentBlocks'
 import {location} from './location'
 import {event} from './event'
+import {reservationPage} from './reservationPage'
 import {artist} from './artist'
 import {project} from './project'
 import {residency} from './residency'
@@ -45,6 +46,7 @@ export const schemaTypes = [
   // Documents
   location,
   event,
+  reservationPage,
   artist,
   project,
   residency,

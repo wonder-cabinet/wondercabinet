@@ -50,6 +50,11 @@ export const structure = (S: StructureBuilder) =>
 
       // ── OTHER CONTENT ────────────────────────────────
       S.listItem()
+        .title('Reservation pages')
+        .schemaType('reservationPage')
+        .child(S.documentList().title('Reservation pages').filter('_type == "reservationPage"')),
+
+      S.listItem()
         .title('Projects')
         .schemaType('project')
         .child(
