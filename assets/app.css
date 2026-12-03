@@ -3580,3 +3580,16 @@ html[data-lang="ar"] .about-kicker{ text-align: right; direction: rtl; }
 }
 
 .gs-c-where{ margin-top: 10px; }
+
+/* Phones: the header links share the width, so the language switch stays on screen. */
+@media (max-width: 560px){
+  .tpb-nav{ flex: 1; min-width: 0; }
+  .tpb-nav > a:not([hidden]){ flex: 1 1 auto; justify-content: center; padding: 0 4px; }
+  .tpb-nav .lang-toggle button{ padding: 0 8px; }
+}
+@media (max-width: 420px){
+  .tpb-logo{ padding-left: 8px; padding-right: 8px; }
+  .tpb-nav > a{ font-size: 10px; }
+  .tpb-nav > a:not([hidden]){ padding: 0 2px; }
+  .tpb-nav .lang-toggle button{ padding: 0 6px; }
+}
