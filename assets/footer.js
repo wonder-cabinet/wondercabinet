@@ -47,6 +47,7 @@
       <div class="foot-col-head">Contact</div>
       <div class="foot-col-body">
         <a href="mailto:office@wondercabinet.space">office@wondercabinet.space</a>
+        <a href="https://wa.me/970569475909" target="_blank" rel="noopener">WhatsApp <bdi dir="ltr">+970 569 475 909</bdi></a>
         <a href="https://radioalhara.net" target="_blank" rel="noopener">Radio Alhara</a>
         <a href="/">Local Industries</a>
         <a href="https://www.aauanastas.com" target="_blank" rel="noopener">AAU Anastas</a>

@@ -46,6 +46,7 @@ export const reservationPage = defineType({
     text('headline', 'Headline (dates and place)', 'main', 'localeText'),
     text('intro', 'Introduction', 'main', 'localeText', 'Leave an empty line between paragraphs.'),
     defineField({name: 'contactEmail', title: 'Contact email', type: 'string', group: 'main', initialValue: 'office@wondercabinet.space'}),
+    defineField({name: 'contactWhatsapp', title: 'Contact WhatsApp', type: 'string', group: 'main', initialValue: '+970 569 475 909'}),
     defineField({name: 'events', title: 'Related events', type: 'array', group: 'main', of: [{type: 'reference', to: [{type: 'event'}, {type: 'residency'}]}]}),
     defineField({
       name: 'nights', title: 'Nights', type: 'array', group: 'nights', validation: (r) => r.required().min(1),
