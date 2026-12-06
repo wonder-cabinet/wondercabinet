@@ -13,6 +13,7 @@
 <meta property="og:image" content="" id="og-image-meta">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="assets/app.css?v=123">
+<link rel="stylesheet" href="assets/winter-program.css?v=1">
 <link rel="stylesheet" href="assets/hover.css?v=4" />
 </head>
 <body data-view="list">
@@ -111,6 +112,25 @@
   </div>
   <div class="cx-list" id="cx-list"></div>
 </section>
+
+<!-- WINTER PROGRAM — the season programme grouped by week (Sanity: Season Program).
+     Hidden unless a Season Program that hasn't ended has events. Rendered by assets/winter-program.js -->
+<section class="wp" id="winter-program" lang="en" dir="ltr" aria-labelledby="wp-title" hidden>
+  <svg class="wp-sprite" aria-hidden="true" focusable="false">
+    <symbol id="wp-drop" viewBox="0 0 40 100">
+      <path d="M22 0C18 28 0 50 2 74c1 16 10 25 18 24 12-2 19-20 18-42-2 14-10 24-18 23-8-1-11-11-9-23C13 38 21 22 22 0z"/>
+    </symbol>
+    <symbol id="wp-badge" viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="50" style="fill:var(--wp-fg)"/>
+      <path style="fill:var(--wp-bg)" d="M33 18l4.1 12.7h13.4l-10.8 7.9 4.1 12.7L33 43.4l-10.8 7.9 4.1-12.7-10.8-7.9h13.4zM67 18l4.1 12.7h13.4l-10.8 7.9 4.1 12.7L67 43.4l-10.8 7.9 4.1-12.7-10.8-7.9h13.4z"/>
+      <text style="fill:var(--wp-bg)" x="50" y="69" text-anchor="middle" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="15">W</text>
+      <line x1="42" y1="73.5" x2="58" y2="73.5" stroke-width="1.6" style="stroke:var(--wp-bg)"/>
+      <text style="fill:var(--wp-bg)" x="50" y="89" text-anchor="middle" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="15">C</text>
+    </symbol>
+  </svg>
+  <div id="wp-root"></div>
+</section>
+<script src="assets/winter-program.js?v=1"></script>
 
 <!-- ABOUT — short about over a looping video, same treatment as the video
      cards in the events section above. Text + video are Sanity-driven
@@ -3333,11 +3353,13 @@ async function _boot(){
       "residencies": *[_type == "residency"] | order(year desc) { title, "slug": slug.current, description, year, coverImage },
       "settings": *[_type == "siteSettings"][0]{ ogImage },
       "about": *[_type == "aboutSection"][0]{ shortAbout, backgroundVideo },
+      "programs": *[_type == "seasonProgram"]{ title, startDate, endDate, heroTitleAr, "eventIds": events[]->{"eid": coalesce(slug.current, _id)}.eid },
       "issues": *[_type == "weeklyIssue"] | order(weekStart desc){ title, description, weekStart, weekEnd, cover, "coverPalette": cover.asset->metadata.palette, "eventIds": events[]->{"eid": coalesce(slug.current, _id)}.eid, "secondaryEventIds": secondaryEvents[]->{"eid": coalesce(slug.current, _id)}.eid, eventsAutoAssigned, "secondaryFeaturedVideo": secondaryFeaturedVideo->slug.current }
     }`);
     const res = await fetch(`https://xdtj605l.api.sanity.io/v2024-01-01/data/query/production?query=${q}`);
     const { result } = await res.json();
     window.__WC_ABOUT = (result && result.about) || null;
+    window.__WC_RAW = { programs: (result && result.programs) || [], events: (result && result.events) || [] };
 
     ALL = ((result && result.events) || []).map(doc => {
       // Events outside Bethlehem (Studio: "Time zone") carry the venue's own
@@ -3522,6 +3544,7 @@ async function _boot(){
   // Render all sections
   renderThisWeek();
   renderCurrentExhibitions();
+  try { if (window.WCWinter && window.__WC_RAW) window.WCWinter.boot({ programs: window.__WC_RAW.programs, rawEvents: window.__WC_RAW.events, mapped: ALL }); } catch(e){ console.warn('[WC] winter program', e); }
   renderAbout();
   renderFilters();
   renderSeasonRail();
