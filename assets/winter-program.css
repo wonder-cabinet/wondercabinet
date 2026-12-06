@@ -96,11 +96,6 @@
 .wp-week__theme{ margin:16px 0 0; font-size:clamp(20px,1.8vw,28px); line-height:1.1; }
 .wp-week__desc{ margin:8px 0 0; font-size:14px; line-height:1.35; max-width:32ch; }
 .wp[lang="ar"] .wp-week__desc{ font-size:17px; }
-.wp-week-nav{ display:flex; flex-wrap:wrap; gap:10px; margin-top:18px; }
-.wp-week-nav button{ font:inherit; font-size:12px; letter-spacing:.03em; text-transform:uppercase; background:none; color:inherit; border:var(--wp-rule) solid currentColor; padding:8px 12px; cursor:pointer; }
-.wp[lang="ar"] .wp-week-nav button{ font-size:15px; letter-spacing:0; }
-.wp-week-nav button:hover:not(:disabled){ background:var(--wp-fg); color:var(--wp-bg); }
-.wp-week-nav button:disabled{ opacity:.3; cursor:default; }
 .wp-jump [lang="ar"] , .wp[lang="ar"] .wp-jump{ font-size:15px; }
 
 .wp-hero__title{ position:relative; margin:clamp(8px,1.5vw,20px) calc((var(--wp-pad) - var(--wp-frame)) * -1) 0; padding:clamp(34px,5vw,70px) calc(var(--wp-pad) - var(--wp-frame)) clamp(40px,5.5vw,84px); }
@@ -126,7 +121,7 @@
   border-top:var(--wp-rule) solid var(--wp-cobalt);
 }
 .wp-week__label{
-  position:sticky; top:var(--wp-sticky-top); align-self:start;
+  position:sticky; top:var(--wp-sticky, 54px); align-self:start;
   padding:clamp(24px,3.4vw,48px) var(--wp-pad);
   padding-inline-end:clamp(16px,2vw,28px);
   display:flex; flex-direction:column; gap:6px; min-height:min(420px,60vh);
@@ -274,6 +269,57 @@
 @media (prefers-reduced-motion:reduce){
   .wp-rain::before, .wp-drops .wp-drop{ animation:none; }
 }
+
+/* ---------- sticky week index ---------- */
+.wp-index{ position:sticky; top:54px; z-index:20; height:46px; box-sizing:border-box; display:flex; align-items:center; gap:14px; padding-inline:var(--wp-pad); border-top:var(--wp-rule) solid var(--wp-grey); overflow:hidden; }
+.wp-index__label{ flex:none; font-size:12px; text-transform:uppercase; letter-spacing:.03em; }
+.wp[lang="ar"] .wp-index__label{ font-size:15px; letter-spacing:0; }
+.wp-index__chips{ list-style:none; margin:0; padding:0; display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; min-width:0; scroll-behavior:smooth; }
+.wp-index__chips::-webkit-scrollbar{ display:none; }
+.wp-index button{ font:inherit; font-size:12px; letter-spacing:.03em; text-transform:uppercase; color:inherit; background:none; border:var(--wp-rule) solid currentColor; padding:5px 10px; min-width:38px; cursor:pointer; transition:background .25s, color .25s; white-space:nowrap; }
+.wp[lang="ar"] .wp-index button{ font-size:15px; letter-spacing:0; }
+.wp-index button:hover, .wp-index__chips button[aria-current="true"]{ background:var(--wp-fg); color:var(--wp-bg); }
+.wp-index__now{ flex:none; }
+.wp-index__full{ flex:none; margin-inline-start:auto; }
+.wp-index :focus-visible, .wp-more__btn:focus-visible, .wp-program__close:focus-visible{ outline:2px solid currentColor; outline-offset:2px; }
+
+/* ---------- scroll-lock rows (wide screens) ---------- */
+.wp-pin{ position:relative; }
+.wp-pin.wp-lock > .wp-week{ position:sticky; top:var(--wp-stick); height:var(--wp-stage); box-sizing:border-box; overflow:hidden; }
+.wp-pin.wp-lock .wp-week__label{ position:static; min-height:0; }
+.wp-pin.wp-lock .wp-week__body{ display:flex; align-items:center; padding-block:0; }
+.wp-pin.wp-lock .wp-rail-wrap{ width:100%; }
+.wp-pin.wp-lock .wp-rail-nav{ display:none; }
+.wp-rail.wp-locked{ overflow-x:hidden; scroll-snap-type:none; cursor:default; }
+.wp-pin.wp-lock .wp-card__media:not(.wp-card__media--empty){ max-height:calc(var(--wp-stage) - 270px); }
+.wp-week__progress{ display:none; height:3px; margin-top:20px; background:color-mix(in srgb, currentColor 22%, transparent); }
+.wp-pin.wp-lock .wp-week__progress{ display:block; }
+.wp-week__progress i{ display:block; height:100%; background:currentColor; transform:scaleX(0); transform-origin:left center; }
+.wp[dir="rtl"] .wp-week__progress i{ transform-origin:right center; }
+
+/* ---------- "Full program" ---------- */
+.wp-more{ display:flex; align-items:center; justify-content:space-between; gap:24px; padding:clamp(28px,4vw,60px) var(--wp-pad); border-top:var(--wp-rule) solid var(--wp-cobalt); }
+.wp-more__drops .wp-drops{ font-size:44px; }
+.wp-more__btn{ font:inherit; font-size:clamp(14px,1.3vw,19px); letter-spacing:.03em; text-transform:uppercase; padding:18px 30px; border:var(--wp-rule) solid currentColor; background:none; color:inherit; cursor:pointer; transition:background .25s, color .25s; }
+.wp[lang="ar"] .wp-more__btn{ font-size:clamp(17px,1.5vw,22px); letter-spacing:0; }
+.wp-more__btn:hover{ background:var(--wp-fg); color:var(--wp-bg); }
+.wp-program{ position:relative; background:var(--bg,#f6f3ea); border-top:6px solid #292d96; }
+.wp-program.is-open{ animation:wp-wipe .75s cubic-bezier(.7,0,.2,1) both; }
+.wp-program.is-closing{ animation:wp-wipe .55s cubic-bezier(.7,0,.2,1) reverse both; }
+html[data-lang="ar"] .wp-program.is-open{ animation-name:wp-wipe-rtl; }
+html[data-lang="ar"] .wp-program.is-closing{ animation-name:wp-wipe-rtl; }
+@keyframes wp-wipe{ from{ clip-path:inset(0 100% 0 0); } to{ clip-path:inset(0 0 0 0); } }
+@keyframes wp-wipe-rtl{ from{ clip-path:inset(0 0 0 100%); } to{ clip-path:inset(0 0 0 0); } }
+.wp-program__bar, .wp-program__foot{ display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px var(--wp-pad, clamp(16px,3vw,44px)); background:#292d96; color:#d1d4d5; }
+.wp-program__title{ font-size:13px; letter-spacing:.04em; text-transform:uppercase; }
+html[data-lang="ar"] .wp-program__title{ font-size:18px; letter-spacing:0; text-transform:none; }
+.wp-program__foot{ justify-content:center; }
+.wp-program__close{ font:inherit; font-size:12px; letter-spacing:.04em; text-transform:uppercase; color:inherit; background:none; border:1px solid currentColor; padding:8px 14px; cursor:pointer; }
+html[data-lang="ar"] .wp-program__close{ font-size:16px; letter-spacing:0; }
+.wp-program__close:hover{ background:#d1d4d5; color:#292d96; }
+.wp-program:focus{ outline:none; }
+@media (max-width:899px){ .wp-index{ gap:10px; } .wp-index__label{ display:none; } .wp-more{ flex-direction:column; align-items:stretch; } .wp-more__drops{ display:none; } }
+@media (prefers-reduced-motion:reduce){ .wp-program.is-open, .wp-program.is-closing{ animation:none; } }
 
 /* TEMPORARY: the homepage "This week" rail is hidden while the Winter Program
    (which now covers the weekly view) is being finished. Delete this rule to bring it back. */

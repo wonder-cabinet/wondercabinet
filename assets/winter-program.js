@@ -13,10 +13,10 @@ var WP_MON = {
 };
 var WP_T = {
   en:{ week:'Week', weeks:'Weeks', events:function(n){ return n + (n === 1 ? ' event' : ' events'); },
-       tix:'Tickets on Tzkrti', now:'This week', jump:'Jump to a week', and:' & ', prev:'Previous events', next:'More events',
+       tix:'Tickets on Tzkrti', now:'This week', full:'Full program →', fullTitle:'Full program', close:'Close ×', jump:'Jump to a week', and:' & ', prev:'Previous events', next:'More events',
        sample:'Sample placement · dates pending' },
   ar:{ week:'الأسبوع', weeks:'الأسابيع', events:function(n){ return n === 1 ? 'فعالية واحدة' : n === 2 ? 'فعاليتان' : wpDigits(n,'ar') + (n > 10 ? ' فعالية' : ' فعاليات'); },
-       tix:'التذاكر متاحة عبر تذكرتي', now:'هذا الأسبوع', jump:'انتقل إلى أسبوع', and:' و ', prev:'الفعاليات السابقة', next:'فعاليات أخرى',
+       tix:'التذاكر متاحة عبر تذكرتي', now:'هذا الأسبوع', full:'← البرنامج الكامل', fullTitle:'البرنامج الكامل', close:'إغلاق ×', jump:'انتقل إلى أسبوع', and:' و ', prev:'الفعاليات السابقة', next:'فعاليات أخرى',
        sample:'موضع تجريبي · المواعيد قيد التأكيد' }
 };
 function wpDigits(v, lang){ v = String(v); return lang === 'ar' ? v.replace(/\d/g, function(d){ return '٠١٢٣٤٥٦٧٨٩'[d]; }) : v; }
@@ -161,22 +161,21 @@ function wpUnique(evs, l){
   });
   return out;
 }
+var wpState = { lang:null, weeks:[], active:null, now:null };
+function wpSunday(mon){ var d = new Date(mon.getTime()); d.setUTCDate(d.getUTCDate() + 6); return d.toISOString().slice(0, 10); }
+var WP_INDEX_H = 46, WP_TOPBAR = 54, WP_STICK = WP_TOPBAR + WP_INDEX_H;
+
 function wpRender(lang){
   var other = lang === 'en' ? 'ar' : 'en', T = WP_T[lang], weeks = wpGroupByWeek(WP_EVENTS);
   if (!weeks.length) return false;
   var lineup = function(l){ return '<ul class="wp-strip__lineup" lang="' + l + '">' + wpUnique(WP_EVENTS, l).map(function(t){ return '<li>' + wpEsc(t) + '</li>'; }).join('') + '</ul>'; };
 
-  var today = wcToday(), active = null;
-  weeks.forEach(function(w){
-    w.isNow = w.key <= today && today <= wpSunday(w.monday);
-    if (!active && w.isNow) active = w.key;
-  });
-  if (!active) weeks.some(function(w){ if (wpSunday(w.monday) >= today){ active = w.key; return true; } });
-  if (!active) active = weeks[weeks.length - 1].key;
-  if (wpState.lang === lang && wpState.active && weeks.some(function(w){ return w.key === wpState.active; })) active = wpState.active;   // keep the chosen week across a language switch
-  wpState = { lang: lang, weeks: weeks, active: active };
+  var today = wcToday(), now = null;
+  weeks.forEach(function(w){ w.isNow = w.key <= today && today <= wpSunday(w.monday); if (!now && w.isNow) now = w.key; });
+  if (!now) weeks.some(function(w){ if (wpSunday(w.monday) >= today){ now = w.key; return true; } });
+  wpState = { lang: lang, weeks: weeks, active: weeks[0].key, now: now };
 
-  var jump = weeks.map(function(w){
+  var chips = weeks.map(function(w){
     return '<li><button type="button" data-week="' + w.key + '" aria-label="' + T.week + ' ' + wpWeekNo(w, lang) + ', ' + wpWeekRange(w.monday, lang) + '">' + wpWeekNo(w, lang) + '</button></li>';
   }).join('');
 
@@ -190,46 +189,45 @@ function wpRender(lang){
     '<div class="wp-hero__meta">' +
       '<div><p class="wp-hero__name"' + (lang === 'ar' ? ' lang="ar"' : '') + '>' + WP_PROGRAM.name[lang] + '</p>' +
       '<p class="wp-hero__dates"' + (lang === 'ar' ? ' lang="ar"' : '') + '>' + WP_PROGRAM.dates[lang] + '</p></div>' +
-      '<nav class="wp-jumpnav" aria-label="' + T.jump + '"><span class="wp-jump__label" aria-hidden="true">' + T.weeks + '</span><ul class="wp-jump">' + jump + '</ul></nav>' +
     '</div>' +
     '<h2 class="wp-hero__title" id="wp-title"><span class="wp-rain" aria-hidden="true"></span>' +
       '<span class="wp-calli" lang="ar">' + WP_PROGRAM.calli.map(function(s){ return '<span>' + s + '</span>'; }).join(' ') + '</span>' +
       (lang === 'en' ? '<span class="wp-sr" lang="en">The Wonder Cabinet ' + wpEsc(WP_PROGRAM.name.en) + '</span>' : '') +
     '</h2>' +
-  '</div></header>';
+  '</div></header>' +
+  /* sticky week index: follows the scroll, jumps between weeks, opens the full programme */
+  '<nav class="wp-index" data-tone="cobalt" aria-label="' + T.jump + '">' +
+    '<span class="wp-index__label" aria-hidden="true">' + T.weeks + '</span>' +
+    '<ul class="wp-index__chips">' + chips + '</ul>' +
+    (now ? '<button type="button" class="wp-index__now" data-week="' + now + '">' + T.now + '</button>' : '') +
+    '<button type="button" class="wp-index__full wp-open-program" aria-expanded="false" aria-controls="wp-program">' + T.full + '</button>' +
+  '</nav>';
 
-  html += '<div class="wp-slot" id="wp-slot"></div>';
+  weeks.forEach(function(w, idx){ html += wpWeekHtml(w, idx, lang, other, T); });
+
+  html += '<div class="wp-more" data-tone="' + (weeks.length % 2 ? 'cobalt' : 'grey') + '">' +
+    '<span class="wp-more__drops" aria-hidden="true">' + wpDrops('more', 6, 2) + '</span>' +
+    '<button type="button" class="wp-more__btn wp-open-program" aria-expanded="false" aria-controls="wp-program">' + T.full + '</button></div>';
 
   var root = document.getElementById('winter-program');
   root.lang = lang; root.dir = lang === 'ar' ? 'rtl' : 'ltr';
   document.getElementById('wp-root').innerHTML = html;
-  root.querySelectorAll('.wp-jump button').forEach(function(btn){
-    btn.addEventListener('click', function(){ wpShowWeek(btn.getAttribute('data-week'), true); });
+  root.querySelectorAll('.wp-index button[data-week]').forEach(function(btn){
+    btn.addEventListener('click', function(){ wpGoToWeek(btn.getAttribute('data-week')); });
   });
-  wpShowWeek(active, false);
+  root.querySelectorAll('.wp-pin .wp-week').forEach(wpRail);
+  wpLockSetup();
+  wpTrack();
+  wpProgramInit(lang);
+  return true;
 }
 
-var wpState = { lang:null, weeks:[], active:null };
-function wpSunday(mon){ var d = new Date(mon.getTime()); d.setUTCDate(d.getUTCDate() + 6); return d.toISOString().slice(0, 10); }
-
-/* One week at a time, navigated with the chips, the prev/next buttons, or the keyboard. */
-function wpShowWeek(key, scroll){
-  var lang = wpState.lang, other = lang === 'en' ? 'ar' : 'en', T = WP_T[lang], weeks = wpState.weeks;
-  var idx = -1; weeks.forEach(function(w, i){ if (w.key === key) idx = i; });
-  if (idx < 0) return;
-  wpState.active = key;
-  var w = weeks[idx], prevW = weeks[idx - 1], nextW = weeks[idx + 1];
+function wpWeekHtml(w, idx, lang, other, T){
   var tone = idx % 2 ? 'cobalt' : 'grey';
   var name = T.week + ' ' + wpWeekNo(w, lang), many = w.events.length > 1;
   var issue = (WP_PROGRAM.issues || {})[w.key], theme = issue && (issue.title[lang] || issue.title[other]), desc = issue && (issue.desc[lang] || issue.desc[other]);
   var themeLang = issue && (issue.title[lang] ? lang : other);
-  function stepBtn(target, dir){
-    if (!target) return '<button type="button" disabled aria-hidden="true">' + (dir < 0 ? '←' : '→') + '</button>';
-    var lbl = T.week + ' ' + wpWeekNo(target, lang);
-    return '<button type="button" data-week="' + target.key + '" aria-label="' + lbl + ', ' + wpWeekRange(target.monday, lang) + '">' +
-      (dir < 0 ? '← ' + lbl : lbl + ' →') + '</button>';
-  }
-  var html =
+  return '<div class="wp-pin" data-tone="' + tone + '" data-week="' + w.key + '">' +
   '<section class="wp-week" data-tone="' + tone + '" id="wp-week-' + w.key + '" aria-labelledby="wp-wl-' + w.key + '">' +
     '<header class="wp-week__label">' +
       (w.isNow ? '<p class="wp-week__now">' + T.now + '</p>' : '') +
@@ -243,26 +241,152 @@ function wpShowWeek(key, scroll){
         '<button type="button" class="wp-rail-nav__btn wp-rail-nav__btn--prev" aria-controls="wp-rail-' + w.key + '" aria-label="' + T.prev + ', ' + name + '">' + WP_ARROW + '</button>' +
         '<button type="button" class="wp-rail-nav__btn wp-rail-nav__btn--next" aria-controls="wp-rail-' + w.key + '" aria-label="' + T.next + ', ' + name + '">' + WP_ARROW + '</button>' +
       '</div>' : '') +
-      '<div class="wp-week-nav" role="group" aria-label="' + T.weeks + '">' + stepBtn(prevW, -1) + stepBtn(nextW, 1) + '</div>' +
+      '<div class="wp-week__progress" aria-hidden="true"><i></i></div>' +
       wpDrops(w.key, 3, 1) +
     '</header>' +
     '<div class="wp-week__body"><div class="wp-rail-wrap"><ul class="wp-rail" id="wp-rail-' + w.key + '"' + (many ? ' tabindex="0" aria-label="' + name + ', ' + T.events(w.events.length) + '"' : '') + '>' +
       w.events.map(function(ev){ return '<li class="wp-rail__item">' + wpCard(ev, tone, lang) + '</li>'; }).join('') +
     '</ul></div></div>' +
-  '</section>';
-  var slot = document.getElementById('wp-slot');
-  slot.innerHTML = html;
-  slot.querySelectorAll('.wp-week-nav button[data-week]').forEach(function(btn){
-    btn.addEventListener('click', function(){ wpShowWeek(btn.getAttribute('data-week'), true); });
+  '</section></div>';
+}
+
+/* ---------------------------------------------------------------
+   Scroll-lock per week (same idea as the weekly programme): on wide,
+   hover-capable screens each week pins under the sticky index and
+   vertical scrolling drives that week's row sideways; after its last
+   card the row releases and the page carries on down to the next week.
+   Rows that already fit stay static. Narrow / touch / reduced-motion:
+   plain native swipe rows, no lock.
+   --------------------------------------------------------------- */
+var WP_LOCK_MQ = '(min-width:900px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)';
+var wpPins = [], wpRAF = null, wpBound = false;
+function wpLockOn(){ return window.matchMedia(WP_LOCK_MQ).matches; }
+
+function wpLockSetup(){
+  var root = document.getElementById('winter-program');
+  wpPins = [];
+  var lock = wpLockOn();
+  root.classList.toggle('wp-lockable', lock);
+  var stageH = Math.max(420, window.innerHeight - WP_STICK);
+  root.style.setProperty('--wp-stick', WP_STICK + 'px');
+  root.style.setProperty('--wp-stage', stageH + 'px');
+  root.querySelectorAll('.wp-pin').forEach(function(pin){
+    var rail = pin.querySelector('.wp-rail');
+    pin.classList.remove('wp-lock'); pin.style.height = '';
+    rail.classList.remove('wp-locked'); rail.scrollLeft = 0;
+    if (!lock) return;
+    var max = rail.scrollWidth - rail.clientWidth;
+    if (max < 24) return;                                              // fits: stays a static row
+    pin.classList.add('wp-lock'); rail.classList.add('wp-locked');
+    pin.style.height = (stageH + max) + 'px';
+    wpPins.push({ pin: pin, rail: rail, max: max, cur: 0, rtl: getComputedStyle(rail).direction === 'rtl', bar: pin.querySelector('.wp-week__progress i') });
   });
-  slot.querySelectorAll('.wp-week').forEach(wpRail);
-  document.querySelectorAll('#winter-program .wp-jump button').forEach(function(btn){
-    var on = btn.getAttribute('data-week') === key;
+  if (!wpBound){
+    wpBound = true;
+    window.addEventListener('scroll', wpTrack, { passive:true });
+    var rz; window.addEventListener('resize', function(){ clearTimeout(rz); rz = setTimeout(function(){ if (wpState.weeks.length){ wpLockSetup(); wpTrack(); } }, 150); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ if (wpState.weeks.length){ wpLockSetup(); wpTrack(); } });
+    window.addEventListener('load', function(){ if (wpState.weeks.length){ wpLockSetup(); wpTrack(); } });
+  }
+}
+
+/* progress of a locked pin: 0 until its top reaches the sticky line, 1 after `max` px of scrolling */
+function wpProgress(L){ var top = L.pin.getBoundingClientRect().top; return Math.max(0, Math.min(1, (WP_STICK - top) / L.max)); }
+
+function wpTrack(){
+  if (wpRAF) return;
+  wpRAF = requestAnimationFrame(wpFrame);
+}
+function wpFrame(){
+  wpRAF = null;
+  var busy = false;
+  wpPins.forEach(function(L){
+    var target = wpProgress(L) * L.max;
+    if (Math.abs(target - L.cur) < .6) L.cur = target;
+    else { L.cur += (target - L.cur) * .22; busy = true; }               // eased follow: no card is ever skipped
+    L.rail.scrollLeft = (L.rtl ? -1 : 1) * L.cur;
+    if (L.bar) L.bar.style.transform = 'scaleX(' + (L.max ? (L.cur / L.max) : 0).toFixed(4) + ')';
+  });
+  wpMarkActive();
+  if (busy) wpTrack();
+}
+
+/* which week is on stage → highlight its chip */
+function wpMarkActive(){
+  var line = WP_STICK + 2, cur = null, pins = document.querySelectorAll('#winter-program .wp-pin');
+  for (var i = 0; i < pins.length; i++){
+    var r = pins[i].getBoundingClientRect();
+    if (r.top <= line + window.innerHeight * .35) cur = pins[i].getAttribute('data-week');
+  }
+  if (!cur) cur = wpState.weeks.length ? wpState.weeks[0].key : null;
+  var chips = document.querySelectorAll('#winter-program .wp-index__chips button');
+  var have = document.querySelector('#winter-program .wp-index__chips button[aria-current]');
+  if (!cur || (cur === wpState.active && have)) return;
+  wpState.active = cur;
+  chips.forEach(function(btn){
+    var on = btn.getAttribute('data-week') === cur;
     if (on) btn.setAttribute('aria-current', 'true'); else btn.removeAttribute('aria-current');
   });
-  if (scroll){
-    var top = slot.getBoundingClientRect().top + window.pageYOffset - 54;
-    window.scrollTo({ top: Math.max(0, top), behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  var chip = document.querySelector('#winter-program .wp-index__chips button[aria-current]');
+  if (chip){ var ul = chip.parentNode.parentNode; ul.scrollLeft = chip.parentNode.offsetLeft - ul.clientWidth / 2 + chip.clientWidth / 2; }
+}
+
+function wpGoToWeek(key){
+  var pin = document.querySelector('#winter-program .wp-pin[data-week="' + key + '"]');
+  if (!pin) return;
+  var y = pin.getBoundingClientRect().top + window.pageYOffset - WP_STICK + 1;
+  window.scrollTo({ top: Math.max(0, y), behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+
+/* ---------------------------------------------------------------
+   Full programme: while a Winter Program is on, the normal programme
+   (filters + timeline + archive) sits behind a button and wipes open
+   left → right (right → left in Arabic). BRING BACK AFTER THE WINTER:
+   end the season program in Sanity (or remove the `wc-winter-on` logic).
+   --------------------------------------------------------------- */
+var wpProg = { open:false, lastBtn:null };
+function wpProgramInit(lang){
+  var T = WP_T[lang];
+  var head = document.getElementById('programme'), tl = document.getElementById('timeline');
+  var host = document.getElementById('wp-program');
+  if (!host){
+    if (!head || !tl) return;
+    host = document.createElement('section');
+    host.id = 'wp-program'; host.className = 'wp-program'; host.hidden = true; host.tabIndex = -1;
+    host.innerHTML = '<div class="wp-program__bar"><span class="wp-program__title"></span><button type="button" class="wp-program__close"></button></div><div class="wp-program__body"></div><div class="wp-program__foot"><button type="button" class="wp-program__close"></button></div>';
+    document.getElementById('winter-program').after(host);
+    host.querySelector('.wp-program__body').append(head, tl);
+    host.addEventListener('click', function(e){ if (e.target.closest('.wp-program__close')) wpProgramToggle(false); });
+    document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && wpProg.open) wpProgramToggle(false); });
+    document.addEventListener('click', function(e){
+      var a = e.target.closest && e.target.closest('a[href="#programme"]');
+      if (a && document.body.classList.contains('wc-winter-on')){ e.preventDefault(); wpProgramToggle(true); }
+    });
+  }
+  document.body.classList.add('wc-winter-on');
+  host.setAttribute('aria-label', T.fullTitle);
+  host.querySelector('.wp-program__title').textContent = T.fullTitle;
+  host.querySelectorAll('.wp-program__close').forEach(function(b){ b.textContent = T.close; });
+  document.querySelectorAll('#winter-program .wp-open-program').forEach(function(b){
+    b.addEventListener('click', function(){ wpProg.lastBtn = b; wpProgramToggle(!wpProg.open); });
+    b.setAttribute('aria-expanded', wpProg.open ? 'true' : 'false');
+  });
+}
+function wpProgramToggle(open){
+  var host = document.getElementById('wp-program'); if (!host || open === wpProg.open) return;
+  wpProg.open = open;
+  document.querySelectorAll('#winter-program .wp-open-program').forEach(function(b){ b.setAttribute('aria-expanded', open ? 'true' : 'false'); });
+  var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (open){
+    host.hidden = false; host.classList.remove('is-closing'); host.classList.add('is-open');
+    window.dispatchEvent(new Event('resize'));                         // the timeline measures itself once it has a size
+    var y = host.getBoundingClientRect().top + window.pageYOffset - WP_TOPBAR;
+    window.scrollTo({ top: Math.max(0, y), behavior: calm ? 'auto' : 'smooth' });
+    setTimeout(function(){ try { host.focus({ preventScroll:true }); } catch(e){} }, calm ? 0 : 450);
+  } else {
+    var done = function(){ host.hidden = true; host.classList.remove('is-open', 'is-closing'); window.dispatchEvent(new Event('resize')); };
+    if (calm) done(); else { host.classList.add('is-closing'); setTimeout(done, 560); }
+    if (wpProg.lastBtn && wpProg.lastBtn.focus) wpProg.lastBtn.focus({ preventScroll:true });
   }
 }
 
