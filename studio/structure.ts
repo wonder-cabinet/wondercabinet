@@ -103,6 +103,16 @@ export const structure = (S: StructureBuilder) =>
         ),
 
       S.listItem()
+        .title('Season Programs')
+        .schemaType('seasonProgram')
+        .child(
+          S.documentList()
+            .title('Season Programs')
+            .filter('_type == "seasonProgram"')
+            .defaultOrdering([{field: 'startDate', direction: 'desc'}])
+        ),
+
+      S.listItem()
         .title('Weekly Issues')
         .schemaType('weeklyIssue')
         .child(
