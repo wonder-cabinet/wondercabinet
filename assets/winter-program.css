@@ -204,8 +204,20 @@
 .wp-card__title[lang="ar"], [lang="ar"] > .wp-card__title{ font-size:clamp(23px,7.4cqw,32px); line-height:1.25; }
 .wp-card__title a{ text-decoration:none; }
 .wp-card__title a::after{ content:""; position:absolute; inset:0; z-index:2; }   /* whole card is the target */
-.wp-card:hover .wp-card__title a{ text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:.14em; }
 .wp-card__title a:focus-visible{ outline:none; }
+/* whole card is the target: overlay link over image + text; body sits above so the tickets link still works */
+.wp-card__hit{ position:absolute; inset:0; z-index:3; cursor:pointer; }
+.wp-card__media, .wp-card__media *{ pointer-events:none; }
+.wp-card__body{ position:relative; z-index:4; pointer-events:none; }
+.wp-card__title a, .wp-card__tix a{ pointer-events:auto; }
+.wp-card__media img, .wp-card__media--empty{ transition:transform .5s cubic-bezier(.2,.7,.2,1); }
+.wp-card:hover .wp-card__media img{ transform:scale(1.04); }
+.wp-card__title a{ transition:background .15s, color .15s; -webkit-box-decoration-break:clone; box-decoration-break:clone; }
+.wp-card:hover .wp-card__title a{ background:var(--wp-fg); color:var(--wp-bg); text-decoration:none; }
+.wp-card__title a::after{ pointer-events:auto; }
+.wp-card .wp-drops i{ transition:transform .5s cubic-bezier(.2,.7,.2,1); }
+.wp-card:hover .wp-drops i{ transform:translateY(5px); }
+@media (prefers-reduced-motion:reduce){ .wp-card__media img, .wp-card .wp-drops i{ transition:none; } .wp-card:hover .wp-card__media img, .wp-card:hover .wp-drops i{ transform:none; } }
 .wp-card:has(.wp-card__title a:focus-visible){ outline:3px solid currentColor; outline-offset:4px; }
 .wp-card__type, .wp-card__when, .wp-card__tix{ margin:0; font-size:clamp(14px,4.2cqw,17px); line-height:1.2; text-transform:uppercase; }
 [lang="ar"] > .wp-card__type, [lang="ar"] > .wp-card__when, [lang="ar"] > .wp-card__tix{ font-size:clamp(17px,5.2cqw,21px); line-height:1.35; }
