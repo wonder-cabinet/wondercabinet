@@ -13,10 +13,10 @@ var WP_MON = {
 };
 var WP_T = {
   en:{ week:'Week', weeks:'Weeks', events:function(n){ return n + (n === 1 ? ' event' : ' events'); },
-       tix:'Tickets on Tzkrti', jump:'Jump to a week', and:' & ', prev:'Previous events', next:'More events',
+       tix:'Tickets on Tzkrti', now:'This week', jump:'Jump to a week', and:' & ', prev:'Previous events', next:'More events',
        sample:'Sample placement · dates pending' },
   ar:{ week:'الأسبوع', weeks:'الأسابيع', events:function(n){ return n === 1 ? 'فعالية واحدة' : n === 2 ? 'فعاليتان' : wpDigits(n,'ar') + (n > 10 ? ' فعالية' : ' فعاليات'); },
-       tix:'التذاكر متاحة عبر تذكرتي', jump:'انتقل إلى أسبوع', and:' و ', prev:'الفعاليات السابقة', next:'فعاليات أخرى',
+       tix:'التذاكر متاحة عبر تذكرتي', now:'هذا الأسبوع', jump:'انتقل إلى أسبوع', and:' و ', prev:'الفعاليات السابقة', next:'فعاليات أخرى',
        sample:'موضع تجريبي · المواعيد قيد التأكيد' }
 };
 function wpDigits(v, lang){ v = String(v); return lang === 'ar' ? v.replace(/\d/g, function(d){ return '٠١٢٣٤٥٦٧٨٩'[d]; }) : v; }
@@ -166,8 +166,18 @@ function wpRender(lang){
   if (!weeks.length) return false;
   var lineup = function(l){ return '<ul class="wp-strip__lineup" lang="' + l + '">' + wpUnique(WP_EVENTS, l).map(function(t){ return '<li>' + wpEsc(t) + '</li>'; }).join('') + '</ul>'; };
 
+  var today = wcToday(), active = null;
+  weeks.forEach(function(w){
+    w.isNow = w.key <= today && today <= wpSunday(w.monday);
+    if (!active && w.isNow) active = w.key;
+  });
+  if (!active) weeks.some(function(w){ if (wpSunday(w.monday) >= today){ active = w.key; return true; } });
+  if (!active) active = weeks[weeks.length - 1].key;
+  if (wpState.lang === lang && wpState.active && weeks.some(function(w){ return w.key === wpState.active; })) active = wpState.active;   // keep the chosen week across a language switch
+  wpState = { lang: lang, weeks: weeks, active: active };
+
   var jump = weeks.map(function(w){
-    return '<li><a href="#wp-week-' + w.key + '" aria-label="' + T.week + ' ' + wpWeekNo(w, lang) + ', ' + wpWeekRange(w.monday, lang) + '">' + wpWeekNo(w, lang) + '</a></li>';
+    return '<li><button type="button" data-week="' + w.key + '" aria-label="' + T.week + ' ' + wpWeekNo(w, lang) + ', ' + wpWeekRange(w.monday, lang) + '">' + wpWeekNo(w, lang) + '</button></li>';
   }).join('');
 
   var html =
@@ -188,33 +198,72 @@ function wpRender(lang){
     '</h2>' +
   '</div></header>';
 
-  var tone = 'grey';
-  weeks.forEach(function(w){
-    var name = T.week + ' ' + wpWeekNo(w, lang), many = w.events.length > 1;
-    html +=
-    '<section class="wp-week" data-tone="' + tone + '" id="wp-week-' + w.key + '" aria-labelledby="wp-wl-' + w.key + '">' +
-      '<header class="wp-week__label">' +
-        '<h3 class="wp-week__date" id="wp-wl-' + w.key + '">' + name + '</h3>' +
-        '<p class="wp-week__range">' + wpWeekRange(w.monday, lang) + '</p>' +
-        '<p class="wp-week__alt" lang="' + other + '">' + WP_T[other].week + ' ' + wpWeekNo(w, other) + '</p>' +
-        '<p class="wp-week__count">' + T.events(w.events.length) + '</p>' +
-        (many ? '<div class="wp-rail-nav" hidden>' +
-          '<button type="button" class="wp-rail-nav__btn wp-rail-nav__btn--prev" aria-controls="wp-rail-' + w.key + '" aria-label="' + T.prev + ', ' + name + '">' + WP_ARROW + '</button>' +
-          '<button type="button" class="wp-rail-nav__btn wp-rail-nav__btn--next" aria-controls="wp-rail-' + w.key + '" aria-label="' + T.next + ', ' + name + '">' + WP_ARROW + '</button>' +
-        '</div>' : '') +
-        wpDrops(w.key, 3, 1) +
-      '</header>' +
-      '<div class="wp-week__body"><div class="wp-rail-wrap"><ul class="wp-rail" id="wp-rail-' + w.key + '"' + (many ? ' tabindex="0" aria-label="' + name + ', ' + T.events(w.events.length) + '"' : '') + '>' +
-        w.events.map(function(ev){ return '<li class="wp-rail__item">' + wpCard(ev, tone, lang) + '</li>'; }).join('') +
-      '</ul></div></div>' +
-    '</section>';
-    tone = wpInverse(tone);
-  });
+  html += '<div class="wp-slot" id="wp-slot"></div>';
 
   var root = document.getElementById('winter-program');
   root.lang = lang; root.dir = lang === 'ar' ? 'rtl' : 'ltr';
   document.getElementById('wp-root').innerHTML = html;
-  root.querySelectorAll('.wp-week').forEach(wpRail);
+  root.querySelectorAll('.wp-jump button').forEach(function(btn){
+    btn.addEventListener('click', function(){ wpShowWeek(btn.getAttribute('data-week'), true); });
+  });
+  wpShowWeek(active, false);
+}
+
+var wpState = { lang:null, weeks:[], active:null };
+function wpSunday(mon){ var d = new Date(mon.getTime()); d.setUTCDate(d.getUTCDate() + 6); return d.toISOString().slice(0, 10); }
+
+/* One week at a time, navigated with the chips, the prev/next buttons, or the keyboard. */
+function wpShowWeek(key, scroll){
+  var lang = wpState.lang, other = lang === 'en' ? 'ar' : 'en', T = WP_T[lang], weeks = wpState.weeks;
+  var idx = -1; weeks.forEach(function(w, i){ if (w.key === key) idx = i; });
+  if (idx < 0) return;
+  wpState.active = key;
+  var w = weeks[idx], prevW = weeks[idx - 1], nextW = weeks[idx + 1];
+  var tone = idx % 2 ? 'cobalt' : 'grey';
+  var name = T.week + ' ' + wpWeekNo(w, lang), many = w.events.length > 1;
+  var issue = (WP_PROGRAM.issues || {})[w.key], theme = issue && (issue.title[lang] || issue.title[other]), desc = issue && (issue.desc[lang] || issue.desc[other]);
+  var themeLang = issue && (issue.title[lang] ? lang : other);
+  function stepBtn(target, dir){
+    if (!target) return '<button type="button" disabled aria-hidden="true">' + (dir < 0 ? '←' : '→') + '</button>';
+    var lbl = T.week + ' ' + wpWeekNo(target, lang);
+    return '<button type="button" data-week="' + target.key + '" aria-label="' + lbl + ', ' + wpWeekRange(target.monday, lang) + '">' +
+      (dir < 0 ? '← ' + lbl : lbl + ' →') + '</button>';
+  }
+  var html =
+  '<section class="wp-week" data-tone="' + tone + '" id="wp-week-' + w.key + '" aria-labelledby="wp-wl-' + w.key + '">' +
+    '<header class="wp-week__label">' +
+      (w.isNow ? '<p class="wp-week__now">' + T.now + '</p>' : '') +
+      '<h3 class="wp-week__date" id="wp-wl-' + w.key + '">' + name + '</h3>' +
+      '<p class="wp-week__range">' + wpWeekRange(w.monday, lang) + '</p>' +
+      '<p class="wp-week__alt" lang="' + other + '">' + WP_T[other].week + ' ' + wpWeekNo(w, other) + '</p>' +
+      (theme ? '<p class="wp-week__theme" lang="' + themeLang + '">' + wpEsc(theme) + '</p>' : '') +
+      (desc ? '<p class="wp-week__desc" lang="' + themeLang + '">' + wpEsc(desc) + '</p>' : '') +
+      '<p class="wp-week__count">' + T.events(w.events.length) + '</p>' +
+      (many ? '<div class="wp-rail-nav" hidden>' +
+        '<button type="button" class="wp-rail-nav__btn wp-rail-nav__btn--prev" aria-controls="wp-rail-' + w.key + '" aria-label="' + T.prev + ', ' + name + '">' + WP_ARROW + '</button>' +
+        '<button type="button" class="wp-rail-nav__btn wp-rail-nav__btn--next" aria-controls="wp-rail-' + w.key + '" aria-label="' + T.next + ', ' + name + '">' + WP_ARROW + '</button>' +
+      '</div>' : '') +
+      '<div class="wp-week-nav" role="group" aria-label="' + T.weeks + '">' + stepBtn(prevW, -1) + stepBtn(nextW, 1) + '</div>' +
+      wpDrops(w.key, 3, 1) +
+    '</header>' +
+    '<div class="wp-week__body"><div class="wp-rail-wrap"><ul class="wp-rail" id="wp-rail-' + w.key + '"' + (many ? ' tabindex="0" aria-label="' + name + ', ' + T.events(w.events.length) + '"' : '') + '>' +
+      w.events.map(function(ev){ return '<li class="wp-rail__item">' + wpCard(ev, tone, lang) + '</li>'; }).join('') +
+    '</ul></div></div>' +
+  '</section>';
+  var slot = document.getElementById('wp-slot');
+  slot.innerHTML = html;
+  slot.querySelectorAll('.wp-week-nav button[data-week]').forEach(function(btn){
+    btn.addEventListener('click', function(){ wpShowWeek(btn.getAttribute('data-week'), true); });
+  });
+  slot.querySelectorAll('.wp-week').forEach(wpRail);
+  document.querySelectorAll('#winter-program .wp-jump button').forEach(function(btn){
+    var on = btn.getAttribute('data-week') === key;
+    if (on) btn.setAttribute('aria-current', 'true'); else btn.removeAttribute('aria-current');
+  });
+  if (scroll){
+    var top = slot.getBoundingClientRect().top + window.pageYOffset - 54;
+    window.scrollTo({ top: Math.max(0, top), behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
 }
 
 /* ---------------------------------------------------------------
@@ -316,12 +365,14 @@ function wcBuild(input){
   if (!prog) return null;
   var byId = {}; (input.mapped || []).forEach(function(m){ byId[m.id] = m; });
   var rawBy = {}; (input.rawEvents || []).forEach(function(r){ rawBy[(r.slug && r.slug.current) || r._id] = r; });
-  var events = [];
-  (prog.eventIds || []).forEach(function(id){
-    var raw = rawBy[id], m = byId[id]; if (!raw) return;
+  var events = [], skip = {}; (prog.excludedIds || []).forEach(function(id){ if (id) skip[id] = 1; });
+  (input.rawEvents || []).forEach(function(raw){
+    var id = (raw.slug && raw.slug.current) || raw._id, m = byId[id];
+    if (skip[id]) return;
     var tz = (raw.timezone || '').trim();
     var start = wcWall(raw.startDateTime, tz); if (!start) return;
-    var titleEn = (raw.title && raw.title.en) || '', titleAr = (raw.title && raw.title.ar) || '';
+    if (start.slice(0, 10) < prog.startDate || start.slice(0, 10) > prog.endDate) return;       // membership = date range
+    var titleEn = ((raw.title && raw.title.en) || '').replace(/^(Live Performance|Concert|Film Screening):\s*/i, ''), titleAr = (raw.title && raw.title.ar) || '';
     if (!titleEn && !titleAr) return;
     var t = WC_TYPES[raw.eventType] || (raw.eventType ? { en: raw.eventType, ar: '' } : null);
     var tix = raw.admissionType === 'ticketed' && (m && m.ticketsUrl || /tzkrti/i.test(raw.ticketsUrl || ''));
@@ -338,8 +389,14 @@ function wcBuild(input){
   var sd = wpParse(prog.startDate).date, ed = wpParse(prog.endDate).date;
   var first = events.reduce(function(a, e){ return e.startDateTime < a ? e.startDateTime : a; }, events[0].startDateTime).slice(0, 10);
   var heroLines = (prog.heroTitleAr || '').split('\n').map(function(x){ return x.trim(); }).filter(Boolean);
-  var title = prog.title || {};
+  var title = prog.title || {}, issues = {};
+  (input.issues || []).forEach(function(i){
+    if (!i || !i.weekStart || !(i.title && (i.title.en || i.title.ar))) return;
+    issues[i.weekStart] = { title: { en:(i.title && i.title.en) || '', ar:(i.title && i.title.ar) || '' },
+                            desc:  { en:(i.description && i.description.en) || '', ar:(i.description && i.description.ar) || '' } };
+  });
   return { program: {
+      issues: issues,
       name: { en: title.en || title.ar || '', ar: title.ar || title.en || '' },
       dates: {
         en: WC_MONTHS_EN[sd.getUTCMonth()] + ' ' + wcOrd(sd.getUTCDate()) + ' – ' + WC_MONTHS_EN[ed.getUTCMonth()] + ' ' + wcOrd(ed.getUTCDate()),
