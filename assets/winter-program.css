@@ -274,3 +274,7 @@
 @media (prefers-reduced-motion:reduce){
   .wp-rain::before, .wp-drops .wp-drop{ animation:none; }
 }
+
+/* TEMPORARY: the homepage "This week" rail is hidden while the Winter Program
+   (which now covers the weekly view) is being finished. Delete this rule to bring it back. */
+#gs-outer{ display:none !important; }
