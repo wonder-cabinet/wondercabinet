@@ -134,7 +134,7 @@ function wpCard(ev, tone, lang){
   }
   var list = ev.details && ev.details.length
     ? '<ul class="wp-card__list" lang="en">' + ev.details.map(function(d){ return '<li>' + wpEsc(d) + '</li>'; }).join('') + '</ul>' : '';
-  return '<article class="wp-card" id="' + wpEsc(ev.id) + '">' + media +
+  return '<article class="wp-card" id="' + wpEsc(ev.id) + '"><a class="wp-card__hit" href="' + wpEsc(ev.url) + '" tabindex="-1" aria-hidden="true" draggable="false"></a>' + media +
     '<div class="wp-card__body"><div class="wp-card__grid">' +
       '<div class="wp-card__top">' + wpDrops(ev.id + 'a', 7, .5) + WP_BADGE + '</div>' +
       block('en') + block('ar') + list +
