@@ -14,10 +14,10 @@
   var API_VERSION = "v2024-01-01";
 
   // Newsletter signup endpoint (api/news.mjs). Empty = the newsletter row is not shown.
-  // For now it's switched on only on Vercel preview deployments (*.vercel.app) so the
-  // flow can be tested; at go-live set NEWS_LIVE = true to show it on the real site.
+  // NEWS_LIVE = true shows it on the real site; with false it only shows on Vercel
+  // preview deployments (*.vercel.app), for testing. Live since 8 Dec 2026.
   // Deliberately NOT daymov: daymov is a separate product.
-  var NEWS_LIVE = false;
+  var NEWS_LIVE = true;
   var NEWS_API = (NEWS_LIVE || /\.vercel\.app$/.test(location.hostname)) ? "/api/news" : "";
 
   var FOOTER_HTML = `
