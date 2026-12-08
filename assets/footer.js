@@ -24,7 +24,7 @@
   <div class="foot-news">
     <div class="foot-news-text">
       <div class="foot-col-head"><span class="en-only">Newsletter</span><span class="ar-only ar" dir="rtl">النشرة البريدية</span></div>
-      <p><span class="en-only">News from the Wonder Cabinet, now and then.</span><span class="ar-only ar" dir="rtl">أخبار مجلس العجب، بين حين وآخر.</span></p>
+      <p><span class="en-only">News from Wonder Cabinet, now and then.</span><span class="ar-only ar" dir="rtl">أخبار مجلس العجب، بين حين وآخر.</span></p>
     </div>
     <form class="foot-news-form" novalidate>
       <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
