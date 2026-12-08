@@ -95,58 +95,48 @@ function wpInverse(tone){ return tone === 'cobalt' ? 'grey' : 'cobalt'; }
 /* ---------------------------------------------------------------
    Card
    --------------------------------------------------------------- */
+/* Weekly post, laid out like the printed 1080×1440 posts: photo/video on top, then the
+   lower field with the poster's fixed grid. Positions below are the posts' own, in
+   points ÷ 10.8 = % of the post width (cqw). The header strip and logo are left out. */
+var WP_POST_DROPS = [[55,888],[1006,888],[608,889],[667,889],[721,889],[809,889],[608,971],[667,971],[55,974],[54,1058],[297,1091],[447,1091],
+  [174,1115],[909,1130],[546,1201],[110,1236],[158,1236],[204,1236],[567,1322],[347,1324],[400,1324],[454,1324],[945,1343],[1001,1343]];
+var WP_POST_COLORS = { cobalt:1, grey:1, purple:1 };
+function wpPostDrops(){
+  return '<div class="wp-post__rain" aria-hidden="true">' + WP_POST_DROPS.map(function(d, i){
+    return '<i style="left:' + (d[0] / 10.8).toFixed(2) + 'cqw;top:' + ((d[1] - 860) / 10.8).toFixed(2) + 'cqw;--i:' + (i % 7) + '">' + WP_DROP + '</i>';
+  }).join('') + '</div>';
+}
 function wpCard(ev, tone, lang){
-  /* Every card is the poster: strip + calligraphy title + rain. When the event has a
-     content video (or, failing that, a cover image) in Sanity, it plays full-bleed behind
-     the poster elements under a cobalt veil, like the old weekly featured cards. */
-  var len = ev.title.ar.length, size = len > 26 ? 'l' : len > 15 ? 'm' : 's';
-  var bg = '', mediaTone = wpInverse(tone);
+  var color = WP_POST_COLORS[ev.color] ? ev.color : wpInverse(tone);
+  var photo;
   if (ev.video){
-    bg = '<video class="wp-card__bg" muted loop playsinline autoplay preload="metadata"' + (ev.cover ? ' poster="' + wpEsc(ev.cover) + '"' : '') + ' src="' + wpEsc(ev.video) + '"></video>';
+    photo = '<video class="wp-post__media" muted loop playsinline autoplay preload="metadata"' + (ev.cover ? ' poster="' + wpEsc(ev.cover) + '"' : '') + ' src="' + wpEsc(ev.video) + '"></video>';
   } else if (ev.cover){
-    bg = '<img class="wp-card__bg" src="' + wpEsc(ev.cover) + '" alt="" loading="lazy" decoding="async" draggable="false">';
+    photo = '<img class="wp-post__media" src="' + wpEsc(ev.cover) + '" alt="' + wpEsc((ev.coverAlt && ev.coverAlt[lang]) || '') + '" loading="lazy" decoding="async" draggable="false">';
+  } else {
+    var len = ev.title.ar.length, size = len > 26 ? 'l' : len > 15 ? 'm' : 's';
+    photo = '<div class="wp-post__blank" aria-hidden="true"><p class="wp-mini__title" data-len="' + size + '"><span class="wp-calli" lang="ar"><span>' + wpLines(ev.post.name.ar) + '</span></span></p></div>';
   }
-  if (bg){ bg += '<div class="wp-card__veil"></div>'; mediaTone = 'cobalt'; }
-  var media =
-    '<div class="wp-card__media wp-card__media--empty' + (bg ? ' wp-card__media--bg' : '') + '" data-tone="' + mediaTone + '"' +
-      (bg && ev.cover && !ev.video ? ' role="img" aria-label="' + wpEsc((ev.coverAlt && ev.coverAlt[lang]) || '') + '"' : ' aria-hidden="true"') + '>' + bg +
-      '<div class="wp-mini__strip"><p style="margin:0" lang="en"><span>Wonder Cabinet</span><span>' + wpEsc(WP_PROGRAM.name.en) + '</span></p>' +
-      '<p style="margin:0" lang="ar"><span>مجلس العجب</span><span>' + wpEsc(WP_PROGRAM.name.ar) + '</span></p></div>' +
-      '<div class="wp-mini__field"><div class="wp-rain"></div><p class="wp-mini__title" data-len="' + size + '"><span class="wp-calli" lang="ar"><span>' + wpLines(ev.title.ar) + '</span></span></p></div>' +
-    '</div>';
-  function block(l){
-    var has = ev.has || { en:true, ar:true };
-    if (!has[l] && l !== lang) return '';
-    if (has[l] && l !== lang && !has[lang]) return '';              // primary already shows this language's text                       // no text in this language: show only the other block
-    var src = has[l] ? l : (l === lang ? (lang === 'en' ? 'ar' : 'en') : l);
-    var cls = l === lang ? 'wp-is-primary' : 'wp-is-secondary';
-    var title = l === lang
-      ? '<h4 class="wp-card__title"><a href="' + wpEsc(ev.url) + '" draggable="false">' + wpLines(ev.title[src]) + '</a></h4>'
-      : '<p class="wp-card__title">' + wpLines(ev.title[src]) + '</p>';
-    var type = ev.eventType && (ev.eventType[src] || ev.eventType.en);
-    return '<div class="wp-card__block ' + cls + '" lang="' + src + '">' + title +
-      (type ? '<p class="wp-card__type">' + wpEsc(type) + '</p>' : '') + '</div>';
-  }
-  function when(l){
-    var cls = l === lang ? 'wp-is-primary' : 'wp-is-secondary';
-    var t = wpTime(ev, l);
-    var html = '<p class="wp-card__when"><time datetime="' + wpEsc(ev.startDateTime) + '"><span>' + wpDate(ev, l) + '</span>' +
-               (t ? '<span>' + t + '</span>' : '') + '</time></p>';
-    if (ev.note) html += '<p class="wp-card__tix">' + wpEsc(ev.note[l]) + '</p>';
-    if (ev.tickets === 'tzkrti'){
-      html += '<p class="wp-card__tix">' + (ev.ticketUrl ? '<a href="' + wpEsc(ev.ticketUrl) + '" rel="noopener">' + WP_T[l].tix + '</a>' : WP_T[l].tix) + '</p>';
-    }
-    return '<div class="wp-card__block wp-card__block--when ' + cls + '" lang="' + l + '">' + html + '</div>';
-  }
-  var list = ev.details && ev.details.length
-    ? '<ul class="wp-card__list" lang="en">' + ev.details.map(function(d){ return '<li>' + wpEsc(d) + '</li>'; }).join('') + '</ul>' : '';
-  return '<article class="wp-card" id="' + wpEsc(ev.id) + '"><a class="wp-card__hit" href="' + wpEsc(ev.url) + '" tabindex="-1" aria-hidden="true" draggable="false"></a>' + media +
-    '<div class="wp-card__body"><div class="wp-card__grid">' +
-      '<div class="wp-card__top">' + wpDrops(ev.id + 'a', 7, .5) + WP_BADGE + '</div>' +
-      block('en') + block('ar') + list +
-      '<div class="wp-card__mid">' + wpDrops(ev.id + 'b', 9, .34) + '</div>' +
-      when('en') + when('ar') +
-    '</div></div></article>';
+  function t(cls, l, html){ return '<p class="wp-post__t wp-post__' + cls + '" lang="' + l + '">' + html + '</p>'; }
+  var P = ev.post, time = { en: wpTime(ev, 'en'), ar: wpTime(ev, 'ar') }, adm = { en:'', ar:'' };
+  if (ev.tickets === 'tzkrti'){
+    adm.en = 'Tickets on<br>Tzkrti'; adm.ar = 'التذاكر متاحة<br>عبر تذكرتي';
+    if (ev.ticketUrl){ adm.en = '<a href="' + wpEsc(ev.ticketUrl) + '" rel="noopener">' + adm.en + '</a>'; adm.ar = '<a href="' + wpEsc(ev.ticketUrl) + '" rel="noopener">' + adm.ar + '</a>'; }
+  } else if (ev.note){ adm.en = 'Free<br>entry'; adm.ar = 'الدخول<br>مجاني'; }
+  var lower =
+    wpPostDrops() +
+    '<h4 class="wp-post__t wp-post__en-name' + (P.typed.en ? ' is-typed' : '') + '" lang="en">' + wpLines(P.name.en) + '</h4>' +
+    (P.type.en ? t('en-type' + (P.typed.en ? ' is-typed' : ''), 'en', wpLines(P.type.en)) : '') +
+    t('ar-name', 'ar', wpLines(P.name.ar)) +
+    (P.type.ar ? t('ar-type', 'ar', wpLines(P.type.ar)) : '') +
+    '<p class="wp-post__t wp-post__ar-date" lang="ar"><time datetime="' + wpEsc(ev.startDateTime) + '">' + wpDate(ev, 'ar') + (time.ar ? '<br>' + time.ar : '') + '</time></p>' +
+    '<p class="wp-post__t wp-post__en-date" lang="en"><time datetime="' + wpEsc(ev.startDateTime) + '">' + wpDate(ev, 'en') + (time.en ? '<br>' + time.en : '') + '</time></p>' +
+    (adm.ar ? t('ar-adm', 'ar', adm.ar) : '') + (adm.en ? t('en-adm', 'en', adm.en) : '');
+  return '<article class="wp-card wp-post" data-post="' + color + '" id="' + wpEsc(ev.id) + '">' +
+    '<a class="wp-card__hit" href="' + wpEsc(ev.url) + '" aria-label="' + wpEsc(ev.title[lang]) + '" draggable="false"></a>' +
+    '<div class="wp-post__photo">' + photo + '</div>' +
+    '<div class="wp-post__lower">' + lower + '</div>' +
+  '</article>';
 }
 
 /* ---------------------------------------------------------------
@@ -236,7 +226,7 @@ function wpRender(lang){
 
 var wpVidObs = null;
 function wpVideos(root){
-  var vids = root.querySelectorAll('video.wp-card__bg');
+  var vids = root.querySelectorAll('video.wp-post__media');
   if (!vids.length) return;
   var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (calm || !('IntersectionObserver' in window)){ vids.forEach(function(v){ if (calm){ v.removeAttribute('autoplay'); v.pause(); } }); return; }
@@ -529,6 +519,7 @@ function wcBuild(input){
       id: id, url: 'event.html?id=' + encodeURIComponent(id),
       title: { en: titleEn || titleAr, ar: titleAr || titleEn }, has: { en: !!titleEn, ar: !!titleAr },
       eventType: t, startDateTime: start, endDateTime: wcWall(raw.endDateTime, tz) || null,
+      post: wcPost(raw, titleEn, titleAr, t), color: raw.winterPostColor || null,
       cover: (m && m.cover) || null, video: wcVideo(raw), coverAlt: { en: titleEn, ar: titleAr },
       tickets: tix ? 'tzkrti' : null, ticketUrl: (raw.ticketsUrl || '').trim(),
       note: raw.admissionType === 'free' ? { en:'Free entry', ar:'الدخول مجاني' } : null
@@ -554,6 +545,27 @@ function wcBuild(input){
       firstWeek: first,
       calli: heroLines.length ? heroLines : ['برنامج', 'مجلس العجب', 'في الشتاء']
     }, events: events };
+}
+/* What the post prints: a name and a line under it, per language. Studio's "Winter post"
+   fields win; otherwise split "Type: Name" / "Name: Type" titles, then subtitle, then the type. */
+var WC_GENERIC = /^(live performance|concert|film screening|screening|performance|workshop|reading|talk|dinner|market|class)$/i;
+function wcPost(raw, titleEn, titleAr, type){
+  var full = { en: ((raw.title && raw.title.en) || '').trim(), ar: ((raw.title && raw.title.ar) || '').trim() };
+  var pn = raw.postName || {}, pt = raw.postType || {}, sub = raw.subtitle || {};
+  var split = {}, swap = false;
+  ['en', 'ar'].forEach(function(l){ var m = /^(.+?)\s*[:：]\s*(.+)$/.exec(full[l]); if (m) split[l] = [m[1], m[2]]; });
+  if (split.en) swap = WC_GENERIC.test(split.en[0]);
+  var out = { name:{}, type:{}, typed:{} };
+  ['en', 'ar'].forEach(function(l){
+    var name, line;
+    if (split[l]){ name = swap ? split[l][1] : split[l][0]; line = swap ? split[l][0] : split[l][1]; }
+    else { name = full[l]; line = ''; }
+    if (!name) name = l === 'en' ? (titleEn || titleAr) : (titleAr || titleEn);
+    out.typed[l] = !!(pn[l] && pn[l].trim());
+    out.name[l] = out.typed[l] ? pn[l].trim() : name;
+    out.type[l] = (pt[l] && pt[l].trim()) || (sub[l] && sub[l].trim()) || line || (type && type[l]) || '';
+  });
+  return out;
 }
 /* first video block in the event's content, same source as the old weekly featured cards */
 function wcVideo(raw){

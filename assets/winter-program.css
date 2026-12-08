@@ -345,11 +345,53 @@ html[data-lang="ar"] .wp-program__close{ font-size:16px; letter-spacing:0; }
   .wp-end__bar{ flex-direction:column; align-items:stretch; text-align:center; }
 }
 
-/* ---------- card background media (Sanity video / cover image) under the poster elements ---------- */
-.wp-card__media--bg{ background:var(--wp-cobalt); }
-.wp-card__bg{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:0; }
-.wp-card__veil{ position:absolute; inset:0; z-index:0; background:color-mix(in srgb, var(--wp-cobalt) 58%, transparent); }
-.wp-card__media--bg .wp-mini__strip, .wp-card__media--bg .wp-mini__field{ z-index:1; }
-.wp-card__media--bg .wp-calli{ text-shadow:0 0 .18em color-mix(in srgb, var(--wp-cobalt) 70%, transparent); }   /* no solid halo over footage */
-.wp-card:hover .wp-card__media--bg .wp-card__bg{ transform:scale(1.04); }
-.wp-card__media--bg .wp-card__bg{ transition:transform .5s cubic-bezier(.2,.7,.2,1); }
+/* =========================================================
+   WEEKLY POST — the printed 1080×1440 post: photo on top, the
+   poster grid below. Positions are the PDF's own (pt ÷ 10.8 → cqw).
+   Colour per event from Studio ("Winter post colour").
+   ========================================================= */
+.wp-post{ --pb:var(--wp-cobalt); --pf:var(--wp-grey); container-type:inline-size; background:var(--pb); color:var(--pf); }
+.wp-post[data-post="grey"]  { --pb:var(--wp-grey); --pf:var(--wp-cobalt); }
+.wp-post[data-post="purple"]{ --pb:#752995; --pf:#ff3f32; }
+.wp-post__photo{ position:relative; margin:4.44cqw 3.98cqw 0 4.44cqw; aspect-ratio:989 / 734; overflow:hidden; background:var(--pf); }
+.wp-post__media{ display:block; width:100%; height:100%; object-fit:cover; transition:transform .5s cubic-bezier(.2,.7,.2,1); }
+.wp-card:hover .wp-post__media{ transform:scale(1.03); }
+.wp-post__blank{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; --wp-bg:var(--pf); --wp-fg:var(--pb); color:var(--pb); }
+.wp-post__blank .wp-mini__title{ padding:0 6cqw; }
+.wp-post__blank .wp-calli{ font-size:11cqw; }
+.wp-post__blank [data-len="m"] .wp-calli{ font-size:9cqw; }
+.wp-post__blank [data-len="l"] .wp-calli{ font-size:7cqw; }
+
+.wp-post__lower{ position:relative; height:53.7cqw; }
+/* rain: only here, gently falling in place */
+.wp-post__rain i{ position:absolute; width:2.22cqw; height:6.2cqw; }
+.wp-post__rain .wp-drop{ width:100%; height:100%; color:var(--pf); animation:wp-post-drip 4.8s ease-in-out infinite; animation-delay:calc(var(--i,0) * -.7s); }
+@keyframes wp-post-drip{ 0%,100%{ transform:translateY(-.5cqw); } 50%{ transform:translateY(.9cqw); } }
+@media (prefers-reduced-motion:reduce){ .wp-post__rain .wp-drop{ animation:none; } }
+
+.wp-post__t{ position:absolute; z-index:1; margin:0; font-weight:400; }
+.wp-post__t[lang="en"]{ font-family:"Helvetica Neue LT Std","Helvetica Neue",Helvetica,Arial,sans-serif; font-size:3.4cqw; line-height:3.75cqw; text-transform:uppercase; letter-spacing:0; left:11.2cqw; text-align:left; }
+.wp-post__t.is-typed{ text-transform:none; }                       /* Studio text is printed exactly as typed */
+.wp-post__t[lang="ar"]{ font-family:"Sakkal Kitab","Amiri","Noto Naskh Arabic",serif; font-size:3.9cqw; line-height:4.48cqw; text-align:right; direction:rtl; }
+.wp-post__en-name{ top:2.4cqw;  width:42cqw; }
+.wp-post__en-type{ top:13.6cqw; width:40cqw; }
+.wp-post__ar-name{ top:10.7cqw; right:4.63cqw; width:32cqw; }
+.wp-post__ar-type{ top:28.8cqw; right:25.3cqw; width:24cqw; transform:translateY(-100%); }   /* anchored on its last line, as printed */
+.wp-post__ar-date{ top:31.35cqw; right:55.8cqw; width:30cqw; }
+.wp-post__en-date{ top:30.8cqw;  left:57.9cqw !important; width:36cqw; }
+.wp-post__ar-adm { top:42.46cqw; right:69.7cqw; width:26cqw; }
+.wp-post__en-adm { top:42cqw;    left:57.9cqw !important; width:36cqw; }
+.wp-post__t a{ position:relative; z-index:4; color:inherit; text-decoration:none; }
+.wp-post__t a:hover{ text-decoration:underline; text-underline-offset:.15em; }
+.wp-card:hover .wp-post__en-name, .wp-card:hover .wp-post__ar-name{ text-decoration:underline; text-decoration-thickness:.06em; text-underline-offset:.15em; }
+.wp-card:has(.wp-card__hit:focus-visible){ outline:3px solid currentColor; outline-offset:4px; }
+
+/* rail sizing: portrait posts, two per row, never taller than the pinned stage */
+.wp-rail__item, .wp-rail:has(> :nth-child(3)) > .wp-rail__item, .wp-rail__item:only-child{
+  flex:0 0 min(calc((100% - var(--wp-gap)) / 2), calc((var(--wp-stage, 100vh) - 60px) * .75));
+}
+@media (min-width:900px){ .wp-rail__item:only-child .wp-card{ flex-direction:column; } }
+@media (max-width:899px){
+  .wp-rail__item, .wp-rail:has(> :nth-child(3)) > .wp-rail__item{ flex-basis:min(88%,440px); }
+  .wp-rail__item:only-child{ flex-basis:min(100%,480px); }
+}

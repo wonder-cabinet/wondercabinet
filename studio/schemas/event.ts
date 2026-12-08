@@ -23,6 +23,9 @@ export const event = defineType({
       }
     },
   },
+  fieldsets: [
+    {name: 'winterPost', title: 'Winter Program post', options: {collapsible: true, collapsed: true}},
+  ],
   fields: [
     defineField({name: 'title', title: 'Title', type: 'localeString'}),
     defineField({
@@ -67,6 +70,35 @@ export const event = defineType({
         'Optional. Overrides the default colour for this event. Leave blank to use the colour for the event\'s Type.',
       type: 'string',
       components: {input: ColorThemePicker},
+    }),
+    defineField({
+      name: 'winterPostColor',
+      title: 'Winter post colour',
+      description: 'Colours of this event\'s weekly post on the homepage Winter Program. Leave blank to alternate automatically with the week.',
+      type: 'string',
+      fieldset: 'winterPost',
+      options: {
+        list: [
+          {title: 'Cobalt background · grey text', value: 'cobalt'},
+          {title: 'Grey background · cobalt text', value: 'grey'},
+          {title: 'Purple background · red text', value: 'purple'},
+        ],
+        layout: 'radio',
+      },
+    }),
+    defineField({
+      name: 'postName',
+      title: 'Post: name',
+      description: 'The big name on the post, exactly as it should print (line breaks and capitals are kept). Leave blank to take it from the Title.',
+      type: 'localeText',
+      fieldset: 'winterPost',
+    }),
+    defineField({
+      name: 'postType',
+      title: 'Post: line under the name',
+      description: 'E.g. "LIVE PERFORMANCE" / "عرض حي", "BAROQUE CONCERT". Leave blank to use the Subtitle, the part of the Title after ":", or the Type.',
+      type: 'localeText',
+      fieldset: 'winterPost',
     }),
     defineField({name: 'startDateTime', title: 'Start', type: 'datetime'}),
     defineField({name: 'endDateTime', title: 'End', type: 'datetime'}),
