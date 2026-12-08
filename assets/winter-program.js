@@ -96,18 +96,24 @@ function wpInverse(tone){ return tone === 'cobalt' ? 'grey' : 'cobalt'; }
    Card
    --------------------------------------------------------------- */
 function wpCard(ev, tone, lang){
-  var media;
-  if (ev.cover){
-    media = '<figure class="wp-card__media"><img src="' + wpEsc(ev.cover) + '" alt="' + wpEsc((ev.coverAlt && ev.coverAlt[lang]) || '') + '" loading="lazy" decoding="async" draggable="false"></figure>';
-  } else {
-    var len = ev.title.ar.length, size = len > 26 ? 'l' : len > 15 ? 'm' : 's';
-    media =
-      '<div class="wp-card__media wp-card__media--empty" data-tone="' + wpInverse(tone) + '" aria-hidden="true">' +
-        '<div class="wp-mini__strip"><p style="margin:0" lang="en"><span>Wonder Cabinet</span><span>' + wpEsc(WP_PROGRAM.name.en) + '</span></p>' +
-        '<p style="margin:0" lang="ar"><span>مجلس العجب</span><span>' + wpEsc(WP_PROGRAM.name.ar) + '</span></p></div>' +
-        '<div class="wp-mini__field"><div class="wp-rain"></div><p class="wp-mini__title" data-len="' + size + '"><span class="wp-calli" lang="ar"><span>' + wpLines(ev.title.ar) + '</span></span></p></div>' +
-      '</div>';
+  /* Every card is the poster: strip + calligraphy title + rain. When the event has a
+     content video (or, failing that, a cover image) in Sanity, it plays full-bleed behind
+     the poster elements under a cobalt veil, like the old weekly featured cards. */
+  var len = ev.title.ar.length, size = len > 26 ? 'l' : len > 15 ? 'm' : 's';
+  var bg = '', mediaTone = wpInverse(tone);
+  if (ev.video){
+    bg = '<video class="wp-card__bg" muted loop playsinline autoplay preload="metadata"' + (ev.cover ? ' poster="' + wpEsc(ev.cover) + '"' : '') + ' src="' + wpEsc(ev.video) + '"></video>';
+  } else if (ev.cover){
+    bg = '<img class="wp-card__bg" src="' + wpEsc(ev.cover) + '" alt="" loading="lazy" decoding="async" draggable="false">';
   }
+  if (bg){ bg += '<div class="wp-card__veil"></div>'; mediaTone = 'cobalt'; }
+  var media =
+    '<div class="wp-card__media wp-card__media--empty' + (bg ? ' wp-card__media--bg' : '') + '" data-tone="' + mediaTone + '"' +
+      (bg && ev.cover && !ev.video ? ' role="img" aria-label="' + wpEsc((ev.coverAlt && ev.coverAlt[lang]) || '') + '"' : ' aria-hidden="true"') + '>' + bg +
+      '<div class="wp-mini__strip"><p style="margin:0" lang="en"><span>Wonder Cabinet</span><span>' + wpEsc(WP_PROGRAM.name.en) + '</span></p>' +
+      '<p style="margin:0" lang="ar"><span>مجلس العجب</span><span>' + wpEsc(WP_PROGRAM.name.ar) + '</span></p></div>' +
+      '<div class="wp-mini__field"><div class="wp-rain"></div><p class="wp-mini__title" data-len="' + size + '"><span class="wp-calli" lang="ar"><span>' + wpLines(ev.title.ar) + '</span></span></p></div>' +
+    '</div>';
   function block(l){
     var has = ev.has || { en:true, ar:true };
     if (!has[l] && l !== lang) return '';
@@ -224,7 +230,21 @@ function wpRender(lang){
   wpLockSetup();
   wpTrack();
   wpProgramInit(lang);
+  wpVideos(root);
   return true;
+}
+
+var wpVidObs = null;
+function wpVideos(root){
+  var vids = root.querySelectorAll('video.wp-card__bg');
+  if (!vids.length) return;
+  var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (calm || !('IntersectionObserver' in window)){ vids.forEach(function(v){ if (calm){ v.removeAttribute('autoplay'); v.pause(); } }); return; }
+  if (wpVidObs) wpVidObs.disconnect();
+  wpVidObs = new IntersectionObserver(function(entries){
+    entries.forEach(function(e){ var v = e.target; if (e.isIntersecting){ var p = v.play(); if (p && p.catch) p.catch(function(){}); } else v.pause(); });
+  }, { rootMargin:'200px' });
+  vids.forEach(function(v){ v.muted = true; wpVidObs.observe(v); });
 }
 
 function wpWeekHtml(w, idx, lang, other, T){
@@ -509,7 +529,7 @@ function wcBuild(input){
       id: id, url: 'event.html?id=' + encodeURIComponent(id),
       title: { en: titleEn || titleAr, ar: titleAr || titleEn }, has: { en: !!titleEn, ar: !!titleAr },
       eventType: t, startDateTime: start, endDateTime: wcWall(raw.endDateTime, tz) || null,
-      cover: (m && m.cover) || null, coverAlt: { en: titleEn, ar: titleAr },
+      cover: (m && m.cover) || null, video: wcVideo(raw), coverAlt: { en: titleEn, ar: titleAr },
       tickets: tix ? 'tzkrti' : null, ticketUrl: (raw.ticketsUrl || '').trim(),
       note: raw.admissionType === 'free' ? { en:'Free entry', ar:'الدخول مجاني' } : null
     });
@@ -534,6 +554,14 @@ function wcBuild(input){
       firstWeek: first,
       calli: heroLines.length ? heroLines : ['برنامج', 'مجلس العجب', 'في الشتاء']
     }, events: events };
+}
+/* first video block in the event's content, same source as the old weekly featured cards */
+function wcVideo(raw){
+  var b = (raw.content || []).filter(function(c){ return c && (c._type || c.type) === 'contentVideo'; })[0];
+  if (!b) return null;
+  var r = (b.videoFile && b.videoFile.asset && b.videoFile.asset._ref) || '';
+  if (r) return 'https://cdn.sanity.io/files/xdtj605l/production/' + r.replace(/^file-/, '').replace(/-([a-z0-9]+)$/, '.$1');
+  return (b.externalUrl || '').trim() || null;
 }
 function wcLang(){ return document.documentElement.getAttribute('data-lang') === 'ar' ? 'ar' : 'en'; }
 var wcData = null;
