@@ -26,7 +26,7 @@ Exposed schemas (done 8 Dec 2026).
 | var | value |
 |---|---|
 | `NEWS_SUPABASE_URL` | `https://jernaxqwkwoqwxvzgoxz.supabase.co` |
-| `NEWS_SUPABASE_SERVICE_KEY` | service role / secret key from Supabase → API keys (sensitive) |
+| `NEWS_SUPABASE_SERVICE_KEY` | secret key `sb_secret_…` from Supabase → Project Settings → API Keys → Secret keys (sensitive). A legacy service_role JWT also works until Supabase retires it. |
 | `NEWS_MAIL_PROVIDER` | `log` (default, sends nothing) · `ses` · `resend` |
 | `NEWS_FROM` | `Wonder Cabinet <news@wondercabinet.space>` |
 | `NEWS_SITE_URL` | optional; defaults to the host the request came in on |
