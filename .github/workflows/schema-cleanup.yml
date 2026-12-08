@@ -16,10 +16,13 @@ jobs:
       - run: npm ci
       - name: List schemas (before)
         env: { SANITY_AUTH_TOKEN: "${{ secrets.SANITY_AUTH_TOKEN }}" }
-        run: npx sanity@latest schemas list --dataset production
+        run: npx sanity@latest schemas list
+      - name: Delete help
+        env: { SANITY_AUTH_TOKEN: "${{ secrets.SANITY_AUTH_TOKEN }}" }
+        run: npx sanity@latest schemas delete --help || true
       - name: Delete legacy wonder-cabinet schema
         env: { SANITY_AUTH_TOKEN: "${{ secrets.SANITY_AUTH_TOKEN }}" }
-        run: npx sanity@latest schemas delete --dataset production --ids _.schemas.wonder-cabinet
+        run: npx sanity@latest schemas delete --ids _.schemas.wonder-cabinet
       - name: List schemas (after)
         env: { SANITY_AUTH_TOKEN: "${{ secrets.SANITY_AUTH_TOKEN }}" }
-        run: npx sanity@latest schemas list --dataset production
+        run: npx sanity@latest schemas list
