@@ -13,8 +13,11 @@
   var DATASET = "production";
   var API_VERSION = "v2024-01-01";
 
-  var NEWS_API = "https://avfwotyrqceoinzwszsh.supabase.co/rest/v1/rpc/subscribe_newsletter";
-  var NEWS_KEY = "sb_publishable_RErfLd2iKXrbB-AmRECAAQ_PhQlr2vm";
+  // Newsletter signup endpoint. Empty = the newsletter row is not shown.
+  // Set NEWS_API (and NEWS_KEY if the endpoint needs a key) once the standalone
+  // newsletter system exists. Deliberately NOT daymov: daymov is a separate product.
+  var NEWS_API = "";
+  var NEWS_KEY = "";
 
   var FOOTER_HTML = `
   <div class="foot-news">
@@ -80,12 +83,14 @@
     var el = document.getElementById("visit");
     if (!el) return;
     el.innerHTML = FOOTER_HTML;
+    if (!NEWS_API) { var nr = el.querySelector(".foot-news"); if (nr) nr.remove(); }
     var tg = el.querySelector(".foot-toggle");
     tg.addEventListener("click", function () {
       var open = el.classList.toggle("foot-open");
       tg.setAttribute("aria-expanded", open ? "true" : "false");
     });
     var form = el.querySelector(".foot-news-form");
+    if (!form) return;
     var msg = form.querySelector(".foot-news-msg");
     form.addEventListener("submit", function (e) {
       e.preventDefault();
@@ -98,7 +103,7 @@
       btn.disabled = true; say("…", "…");
       fetch(NEWS_API, {
         method: "POST",
-        headers: { "Content-Type": "application/json", apikey: NEWS_KEY, Authorization: "Bearer " + NEWS_KEY },
+        headers: NEWS_KEY ? { "Content-Type": "application/json", apikey: NEWS_KEY, Authorization: "Bearer " + NEWS_KEY } : { "Content-Type": "application/json" },
         body: JSON.stringify({ p_email: input.value.trim(), p_lang: ar ? "ar" : "en", p_source: location.pathname.slice(0, 60) })
       }).then(function (r) { return r.json(); }).then(function (j) {
         if (j && j.ok) { say("You're on the list. Thank you!", "تمت إضافتك إلى القائمة. شكراً لك!"); input.value = ""; form.classList.add("is-done"); }
