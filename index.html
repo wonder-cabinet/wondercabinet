@@ -3083,8 +3083,8 @@ function renderFeatured(){
     const r = RESIDENCIES[0];
     if (!r) return renderWeekMode();
     _gsAboutLead(false);
-    sticky.style.setProperty("--gs-bg", "#00d26a");
-    sticky.style.setProperty("--gs-fg", "#04231a");
+    sticky.style.setProperty("--gs-bg", "#fcffe5");
+    sticky.style.setProperty("--gs-fg", "#0a0a16");
     kicker.innerHTML = `<span class="en-only">Residency</span><span class="ar-only ar" dir="rtl">إقامة</span>`;
     range.textContent = r.title;
     count.innerHTML = `<span class="en-only">${r.year || ""}</span>`;

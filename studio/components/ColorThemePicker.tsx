@@ -7,7 +7,6 @@ const OPTIONS = [
   {title: 'Film',        value: 'film',        bg: '#ffe600', ink: '#0a0a16'},
   {title: 'Class',       value: 'class',       bg: '#c8a0f0', ink: '#0a0a16'},
   {title: 'Workshop',    value: 'workshop',    bg: '#ff5a00', ink: '#f6f3ea'},
-  {title: 'Radio',       value: 'radio',       bg: '#00d26a', ink: '#0a0a16'},
   {title: 'Reading',     value: 'reading',     bg: '#ffd6c2', ink: '#0a0a16'},
   {title: 'Opening',     value: 'opening',     bg: '#0a0a16', ink: '#f6f3ea'},
   {title: 'Bar',         value: 'bar',         bg: '#e8a33d', ink: '#0a0a16'},
