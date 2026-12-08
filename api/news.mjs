@@ -2,11 +2,12 @@
 // newsletter traffic (Hobby plan caps the project at 12 functions).
 //
 //   POST /api/news                 {p_email, p_lang, p_source}  → {ok:true}
-//        Footer signup. Always answers {ok:true} whether the address is new,
-//        already subscribed, throttled or blocked, so the endpoint can't be
-//        used to find out who is on the list. New/pending/unsubscribed
-//        addresses get a confirmation email (double opt-in).
-//   GET  /api/news?a=confirm&t=…   confirms, shows a bilingual landing page
+//        Footer signup. Single opt-in: the address is subscribed straight away
+//        and gets a welcome email with "Didn't sign up? Unsubscribe here".
+//        Always answers {ok:true} whether the address is new, already
+//        subscribed, throttled or blocked, so the endpoint can't be used to
+//        find out who is on the list.
+//   GET  /api/news?a=confirm&t=…   older double opt-in links (Dec 2026); still work
 //   GET  /api/news?a=unsub&t=…     shows an "Unsubscribe?" page with a button
 //        (a button, not an instant unsubscribe, because mail scanners open links)
 //   POST /api/news?a=unsub&t=…     unsubscribes. Also the RFC 8058 one-click
@@ -18,7 +19,7 @@
 
 import { rpc, insert } from "../lib/news-db.mjs";
 import { sendMail } from "../lib/news-mail.mjs";
-import { confirmEmail, page } from "../lib/news-templates.mjs";
+import { welcomeEmail, page } from "../lib/news-templates.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -61,12 +62,10 @@ async function subscribe(req, res) {
     return res.status(500).json({ ok: false });
   }
 
-  if (r && r.result === "confirm") {
-    const base = siteUrl(req);
-    const confirmUrl = `${base}/api/news?a=confirm&t=${r.token}`;
-    const unsubUrl = `${base}/api/news?a=unsub&t=${r.unsubscribe_token}&l=${r.lang}`;
-    const mail = confirmEmail({ lang: r.lang, confirmUrl, unsubUrl });
-    const row = { kind: "confirm", subscriber_id: r.id, to_email: r.email };
+  if (r && r.result === "welcome") {
+    const unsubUrl = `${siteUrl(req)}/api/news?a=unsub&t=${r.unsubscribe_token}&l=${r.lang}`;
+    const mail = welcomeEmail({ lang: r.lang, unsubUrl });
+    const row = { kind: "welcome", subscriber_id: r.id, to_email: r.email };
     try {
       const sent = await sendMail({
         to: r.email,
@@ -78,9 +77,9 @@ async function subscribe(req, res) {
       });
       Object.assign(row, { status: "sent", provider: sent.provider, provider_message_id: sent.id, attempts: 1, sent_at: new Date().toISOString() });
     } catch (err) {
-      // Still answer ok (see header comment); the failure is kept in `sends`
-      // and the person can sign up again after the 10-minute throttle.
-      console.error("[news] confirmation email failed", err);
+      // Still answer ok: the person is subscribed either way; the failed
+      // welcome email is kept in `sends`.
+      console.error("[news] welcome email failed", err);
       Object.assign(row, { status: "failed", attempts: 1, error: String(err.message || err).slice(0, 500) });
     }
     try { await insert("sends", row); } catch (err) { console.error("[news] logging send failed", err); }

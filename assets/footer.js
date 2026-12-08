@@ -108,7 +108,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ p_email: input.value.trim(), p_lang: ar ? "ar" : "en", p_source: location.pathname.slice(0, 60), website: form.website.value })
       }).then(function (r) { return r.json(); }).then(function (j) {
-        if (j && j.ok) { say("Almost there: check your inbox to confirm.", "تبقّت خطوة واحدة: تحقّق من بريدك لتأكيد الاشتراك."); input.value = ""; form.classList.add("is-done"); }
+        if (j && j.ok) { say("You're on the list. Thank you!", "تمت إضافتك إلى القائمة. شكراً لك!"); input.value = ""; form.classList.add("is-done"); }
         else say("Something went wrong. Please try again.", "حدث خطأ. يرجى المحاولة مرة أخرى.", true);
       }).catch(function () { say("Something went wrong. Please try again.", "حدث خطأ. يرجى المحاولة مرة أخرى.", true); })
         .then(function () { btn.disabled = false; });

@@ -9,13 +9,14 @@ Migrations, applied in order (already applied to the live project):
 1. `001_schema.sql` — tables `subscribers`, `issues`, `sends` + functions (first created in `public`)
 2. `002_move_to_newsletter_schema.sql` — moves everything into `newsletter`, renames functions
 3. `003_subscribe_returns_ids.sql` — `subscribe` also returns `id` and `unsubscribe_token`
+4. `004_single_opt_in.sql` — single opt-in: sign-up is active at once + welcome email ("Didn't sign up? Unsubscribe here")
 
 Functions (called from `api/news.mjs` via `lib/news-db.mjs`):
 
 | function | returns `result` |
 |---|---|
-| `newsletter.subscribe(p_email, p_lang, p_source)` | `confirm` (+ id, token, unsubscribe_token, lang, email) · `already` · `throttled` (10 min) · `blocked` · `invalid` |
-| `newsletter.confirm(p_token)` | `confirmed` · `already` · `expired` (14 days) · `blocked` · `invalid` |
+| `newsletter.subscribe(p_email, p_lang, p_source)` | `welcome` (+ id, unsubscribe_token, lang, email; send the welcome email) · `already` · `throttled` (re-subscribed within 10 min: active again, no second email) · `blocked` · `invalid` |
+| `newsletter.confirm(p_token)` | only for older double opt-in links: `confirmed` · `already` · `expired` · `blocked` · `invalid` |
 | `newsletter.unsubscribe(p_token)` | `unsubscribed` (idempotent) · `invalid` |
 
 The `newsletter` schema must be listed in Supabase → Project Settings → Data API →
