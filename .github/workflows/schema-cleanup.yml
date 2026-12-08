@@ -22,7 +22,7 @@ jobs:
         run: npx sanity@latest schemas delete --help || true
       - name: Delete legacy wonder-cabinet schema
         env: { SANITY_AUTH_TOKEN: "${{ secrets.SANITY_AUTH_TOKEN }}" }
-        run: npx sanity@latest schemas delete --ids _.schemas.wonder-cabinet
+        run: npx sanity@latest schemas delete --ids _.schemas.wonder-cabinet -d production -y
       - name: List schemas (after)
         env: { SANITY_AUTH_TOKEN: "${{ secrets.SANITY_AUTH_TOKEN }}" }
         run: npx sanity@latest schemas list
