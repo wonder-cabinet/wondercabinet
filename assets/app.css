@@ -2059,15 +2059,25 @@ html[data-lang="ar"] .gs-list-heading{ text-align: right; }
 .gs-vsection.gs-tint h2{ opacity: .7; }
 .gs-vsection.gs-dark{ background: var(--night); }
 
-.gs-marquee-wrap{ overflow: hidden; }
-.gs-marquee{ display: flex; gap: 0; will-change: transform; }
+/* Featured projects: a real horizontal scroller (swipe on touch, trackpad/
+   shift-wheel on desktop) with snap — replaced the old page-scroll-linked
+   parallax, which clipped titles and couldn't be navigated by hand. */
+.gs-marquee-wrap{
+  overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.gs-marquee-wrap::-webkit-scrollbar{ display: none; }
+.gs-marquee{ display: flex; gap: 0; width: max-content; }
 .gs-m-card{
   flex: 0 0 300px; padding: 30px; border: 2px solid currentColor; margin-right: -2px; min-height: 200px;
   display: flex; flex-direction: column; justify-content: flex-end; gap: 8px;
   text-decoration: none; color: inherit;
+  scroll-snap-align: start;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
 .gs-m-card-static{ cursor: default; }
-.gs-m-title{ font-family: var(--ff-sans); font-weight: 700; font-size: 20px; text-transform: uppercase; letter-spacing: 0; margin: 0; }
+.gs-m-title{ font-family: var(--ff-sans); font-weight: 700; font-size: 20px; text-transform: uppercase; letter-spacing: 0; margin: 0; overflow-wrap: anywhere; }
 .gs-m-sub{ font-family: var(--ff-sans); font-size: 12px; opacity: .65; }
 
 .gs-res-grid{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border: 2px solid currentColor; }
@@ -2089,6 +2099,7 @@ html[data-lang="ar"] .gs-list-heading{ text-align: right; }
   .gs-card{ flex: none; height: auto; border-right: 0; border-bottom: 2px solid var(--gs-fg); }
   .gs-card-today{ flex: none; border: 10px solid var(--gs-fg); }
   .gs-res-grid{ grid-template-columns: 1fr; }
+  .gs-m-card{ flex-basis: 78vw; min-height: 180px; padding: 24px; }
   .gs-res-item{ border-right: 0; border-bottom: 2px solid currentColor; }
   .gs-res-item:last-child{ border-bottom: 0; }
 }

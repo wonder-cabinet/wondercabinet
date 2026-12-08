@@ -12,7 +12,7 @@
 <meta property="og:url" content="https://wondercabinet.space">
 <meta property="og:image" content="" id="og-image-meta">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="assets/app.css?v=125">
+<link rel="stylesheet" href="assets/app.css?v=126">
 <link rel="stylesheet" href="assets/winter-program.css?v=5">
 <link rel="stylesheet" href="assets/hover.css?v=4" />
 </head>
@@ -3232,12 +3232,7 @@ function renderFeatured(){
     artistsSection.hidden = true;
   }
 
-  // Scroll-linked (not autonomous) parallax for the projects marquee
-  function parallax(){
-    const y = window.scrollY;
-    if (marqueeProjects) marqueeProjects.style.transform = `translateX(${(-(y * 0.05) % 200)}px)`;
-  }
-  window.addEventListener("scroll", parallax, { passive: true });
+  // (Projects strip is a native horizontal scroller now — see .gs-marquee-wrap in app.css.)
 }
 /* ============================================================
    SCROLL-BASED LOGO ROTATION
