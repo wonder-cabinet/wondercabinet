@@ -13,19 +13,21 @@
   var DATASET = "production";
   var API_VERSION = "v2024-01-01";
 
-  // Newsletter signup endpoint. Empty = the newsletter row is not shown.
-  // Set NEWS_API (and NEWS_KEY if the endpoint needs a key) once the standalone
-  // newsletter system exists. Deliberately NOT daymov: daymov is a separate product.
-  var NEWS_API = "";
-  var NEWS_KEY = "";
+  // Newsletter signup endpoint (api/news.mjs). Empty = the newsletter row is not shown.
+  // For now it's switched on only on Vercel preview deployments (*.vercel.app) so the
+  // flow can be tested; at go-live set NEWS_LIVE = true to show it on the real site.
+  // Deliberately NOT daymov: daymov is a separate product.
+  var NEWS_LIVE = false;
+  var NEWS_API = (NEWS_LIVE || /\.vercel\.app$/.test(location.hostname)) ? "/api/news" : "";
 
   var FOOTER_HTML = `
   <div class="foot-news">
     <div class="foot-news-text">
       <div class="foot-col-head"><span class="en-only">Newsletter</span><span class="ar-only ar" dir="rtl">النشرة البريدية</span></div>
-      <p><span class="en-only">What's on at the Wonder Cabinet, once a week.</span><span class="ar-only ar" dir="rtl">برنامج مجلس العجب، مرة كل أسبوع.</span></p>
+      <p><span class="en-only">News from the Wonder Cabinet, now and then.</span><span class="ar-only ar" dir="rtl">أخبار مجلس العجب، بين حين وآخر.</span></p>
     </div>
     <form class="foot-news-form" novalidate>
+      <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
       <input type="email" name="email" autocomplete="email" inputmode="email" required aria-label="Email" placeholder="email@example.com" dir="ltr">
       <button type="submit"><span class="en-only">Subscribe</span><span class="ar-only ar">اشترك</span></button>
       <p class="foot-news-msg" role="status" aria-live="polite"></p>
@@ -103,11 +105,11 @@
       btn.disabled = true; say("…", "…");
       fetch(NEWS_API, {
         method: "POST",
-        headers: NEWS_KEY ? { "Content-Type": "application/json", apikey: NEWS_KEY, Authorization: "Bearer " + NEWS_KEY } : { "Content-Type": "application/json" },
-        body: JSON.stringify({ p_email: input.value.trim(), p_lang: ar ? "ar" : "en", p_source: location.pathname.slice(0, 60) })
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ p_email: input.value.trim(), p_lang: ar ? "ar" : "en", p_source: location.pathname.slice(0, 60), website: form.website.value })
       }).then(function (r) { return r.json(); }).then(function (j) {
-        if (j && j.ok) { say("You're on the list. Thank you!", "تمت إضافتك إلى القائمة. شكراً لك!"); input.value = ""; form.classList.add("is-done"); }
-        else say("That email doesn't look right.", "هذا البريد الإلكتروني غير صالح.", true);
+        if (j && j.ok) { say("Almost there: check your inbox to confirm.", "تبقّت خطوة واحدة: تحقّق من بريدك لتأكيد الاشتراك."); input.value = ""; form.classList.add("is-done"); }
+        else say("Something went wrong. Please try again.", "حدث خطأ. يرجى المحاولة مرة أخرى.", true);
       }).catch(function () { say("Something went wrong. Please try again.", "حدث خطأ. يرجى المحاولة مرة أخرى.", true); })
         .then(function () { btn.disabled = false; });
     });
