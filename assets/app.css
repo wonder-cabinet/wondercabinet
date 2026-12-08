@@ -2627,15 +2627,18 @@ a.ep-related-artist-name:hover{ opacity: .65; }
 
 /* Register button in event header — prominent, full-width */
 .ep-register-header{
+  /* same outlined look as the lower .ep-register button */
   display: flex; align-items: center; justify-content: space-between;
-  padding: 16px 24px;
-  font-family: var(--ff-sans); font-size: clamp(16px, 2.5vw, 22px); font-weight: 700;
-  background: white; color: #0a0a16;
-  text-decoration: none; border-radius: 4px;
+  padding: 14px 20px;
+  font-family: var(--ff-sans); font-size: 30px; letter-spacing: 0;
+  text-transform: none; font-weight: 400;
+  background: transparent; color: currentColor;
+  text-decoration: none; border: 1px solid currentColor; border-radius: 0;
   transition: opacity .15s;
   margin-top: 4px;
 }
-.ep-register-header:hover{ opacity: .85; }
+.ep-register-header .ar{ font-family: var(--ff-ar); font-size: 34px; }
+.ep-register-header:hover{ opacity: .7; }
 
 .ep-register{
   display: flex; align-items: center; justify-content: space-between;
