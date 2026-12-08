@@ -395,3 +395,13 @@ html[data-lang="ar"] .wp-program__close{ font-size:16px; letter-spacing:0; }
   .wp-rail__item, .wp-rail:has(> :nth-child(3)) > .wp-rail__item{ flex-basis:min(88%,440px); }
   .wp-rail__item:only-child{ flex-basis:min(100%,480px); }
 }
+
+.wp-post__rain i.is-off{ visibility:hidden; }
+/* hover / keyboard focus: the whole post swaps to its second colourway */
+.wp-post{ transition:background-color .25s, color .25s; }
+.wp-post .wp-post__photo{ transition:background-color .25s; }
+.wp-post:hover, .wp-post:focus-within{ --pb-h:var(--pf); --pf-h:var(--pb); background:var(--pb-h); color:var(--pf-h); }
+.wp-post:hover .wp-post__rain .wp-drop, .wp-post:focus-within .wp-post__rain .wp-drop{ color:var(--pf-h); }
+.wp-post:hover .wp-post__photo, .wp-post:focus-within .wp-post__photo{ background:var(--pf-h); }
+.wp-post:hover .wp-post__blank, .wp-post:focus-within .wp-post__blank{ --wp-bg:var(--pf-h); --wp-fg:var(--pb-h); color:var(--pb-h); }
+.wp-card:hover .wp-post__en-name, .wp-card:hover .wp-post__ar-name{ text-decoration:none; }

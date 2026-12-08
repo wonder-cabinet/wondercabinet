@@ -221,7 +221,27 @@ function wpRender(lang){
   wpTrack();
   wpProgramInit(lang);
   wpVideos(root);
+  wpPostClear(root);
   return true;
+}
+
+/* keep the rain off the words: hide any drop that touches a text block (longer
+   titles and time ranges run past the printed template's free spots) */
+function wpPostClear(root){
+  root.querySelectorAll('.wp-post__lower').forEach(function(low){
+    var boxes = [];
+    low.querySelectorAll('.wp-post__t').forEach(function(t){
+      var r = document.createRange(); r.selectNodeContents(t);
+      Array.prototype.forEach.call(r.getClientRects(), function(b){ if (b.width && b.height) boxes.push(b); });
+    });
+    var pad = low.clientWidth * .008;
+    low.querySelectorAll('.wp-post__rain i').forEach(function(i){
+      var d = i.getBoundingClientRect(), hit = boxes.some(function(b){
+        return d.left < b.right + pad && d.right > b.left - pad && d.top < b.bottom + pad && d.bottom > b.top - pad;
+      });
+      i.classList.toggle('is-off', hit);
+    });
+  });
 }
 
 var wpVidObs = null;
@@ -279,6 +299,7 @@ function wpLockOn(){ return window.matchMedia(WP_LOCK_MQ).matches; }
 
 function wpLockSetup(){
   var root = document.getElementById('winter-program');
+  if (root) wpPostClear(root);
   wpPins = [];
   var lock = wpLockOn();
   root.classList.toggle('wp-lockable', lock);
