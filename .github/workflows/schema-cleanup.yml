@@ -1,0 +1,25 @@
+name: Sanity schema cleanup (one-off)
+on: workflow_dispatch
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: studio
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: studio/package-lock.json
+      - run: npm ci
+      - name: List schemas (before)
+        env: { SANITY_AUTH_TOKEN: "${{ secrets.SANITY_AUTH_TOKEN }}" }
+        run: npx sanity@latest schemas list --dataset production
+      - name: Delete legacy wonder-cabinet schema
+        env: { SANITY_AUTH_TOKEN: "${{ secrets.SANITY_AUTH_TOKEN }}" }
+        run: npx sanity@latest schemas delete --dataset production --ids _.schemas.wonder-cabinet
+      - name: List schemas (after)
+        env: { SANITY_AUTH_TOKEN: "${{ secrets.SANITY_AUTH_TOKEN }}" }
+        run: npx sanity@latest schemas list --dataset production
