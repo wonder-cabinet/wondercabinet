@@ -28,7 +28,7 @@
 .wp [lang="ar"]{ font-family:var(--wp-ff-ar); text-transform:none; letter-spacing:0; direction:rtl; }
 .wp [lang="en"]{ font-family:var(--wp-ff); direction:ltr; }
 .wp[lang="ar"]{ font-family:var(--wp-ff-ar); }
-.wp[lang="ar"] .wp-week__label > :not([lang="en"]), .wp[lang="ar"] .wp-hero__meta{ text-transform:none; letter-spacing:0; }
+.wp[lang="ar"] .wp-week__label > :not([lang="en"]) { text-transform:none; letter-spacing:0; }
 .wp a{ color:inherit; }
 .wp a:focus-visible, .wp button:focus-visible{ outline:3px solid currentColor; outline-offset:3px; }
 .wp .wp-rail:focus-visible{ outline:3px solid currentColor; outline-offset:-3px; }
@@ -56,9 +56,7 @@
 .wp-badge{ display:block; width:44px; height:44px; flex:none; }
 /* colours are set inside the <symbol> with var(--wp-fg) / var(--wp-bg), which inherit through <use> */
 
-/* ---------- hero (main poster) ---------- */
-.wp-hero{ background:var(--wp-grey); padding:var(--wp-frame); }
-.wp-hero__field{ position:relative; padding:clamp(14px,2vw,26px) calc(var(--wp-pad) - var(--wp-frame)) 0; overflow:hidden; }
+/* ---------- poster head (strip + name + week nav) ---------- */
 .wp-strip{
   position:relative; z-index:1;
   display:grid; grid-template-columns:minmax(120px,.9fr) minmax(0,2.2fr) minmax(0,2.2fr) auto;
@@ -70,18 +68,9 @@
 .wp-strip__lineup li{ display:inline; }
 .wp-strip__lineup li:not(:last-child)::after{ content:" / "; white-space:pre; }
 .wp-strip__lineup[lang="ar"]{ direction:rtl; text-align:right; font-size:14px; line-height:1.4; }
-.wp-strip__logo{ display:flex; align-items:center; gap:10px; direction:ltr; font-size:15px; line-height:1.1; }
-.wp-strip__logo span{ display:block; }
-.wp-strip__logo [lang="ar"]{ font-size:18px; font-weight:700; text-align:right; }
+.wp-strip__logo{ direction:ltr; }
+.wp-strip__logo img{ display:block; width:clamp(150px,15vw,230px); height:auto; }
 
-.wp-hero__meta{
-  position:relative; z-index:1;
-  display:flex; align-items:flex-end; justify-content:space-between; gap:24px; flex-wrap:wrap;
-  margin-top:clamp(40px,7vw,110px);
-}
-.wp-hero__name{ margin:0; font-size:clamp(24px,6.6vw,64px); line-height:.95; text-transform:uppercase; font-weight:400; }
-.wp-hero__name[lang="ar"]{ font-weight:700; line-height:1.2; }
-.wp-hero__dates{ margin:10px 0 0; font-size:clamp(16px,1.7vw,24px); text-transform:uppercase; }
 .wp-jumpnav{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
 .wp-jump__label{ font-size:12px; text-transform:uppercase; letter-spacing:.025em; }
 .wp[lang="ar"] .wp-jump__label{ font-size:16px; }
@@ -98,8 +87,6 @@
 .wp[lang="ar"] .wp-week__desc{ font-size:17px; }
 .wp-jump [lang="ar"] , .wp[lang="ar"] .wp-jump{ font-size:15px; }
 
-.wp-hero__title{ position:relative; margin:clamp(8px,1.5vw,20px) calc((var(--wp-pad) - var(--wp-frame)) * -1) 0; padding:clamp(34px,5vw,70px) calc(var(--wp-pad) - var(--wp-frame)) clamp(40px,5.5vw,84px); }
-.wp-hero__title .wp-rain{ --wp-rain-w:clamp(168px,17vw,260px); --wp-rain-h:clamp(177px,17.9vw,274px); }
 .wp-calli{
   position:relative; z-index:1; display:block;
   font-family:var(--wp-ff-calli) !important; font-weight:700;
@@ -264,8 +251,6 @@
   .wp-strip__meta{ grid-column:1; grid-row:1; }
   .wp-strip__logo{ grid-column:2; grid-row:1; }
   .wp-strip__lineup{ grid-column:1 / -1; }
-  .wp-calli{ font-size:25.5vw; line-height:1.22; }
-  .wp-hero__title > .wp-calli span{ display:block; }
   .wp-week{ grid-template-columns:minmax(0,1fr); }
   .wp-week__label{ position:static; min-height:0; padding:24px var(--wp-pad) 16px; display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:16px; row-gap:4px; }
   .wp-week__label > *{ grid-column:1; }
@@ -310,8 +295,6 @@
 .wp[dir="rtl"] .wp-week__progress i{ transform-origin:right center; }
 
 /* ---------- "Full program" ---------- */
-.wp-more{ display:flex; align-items:center; justify-content:space-between; gap:24px; padding:clamp(28px,4vw,60px) var(--wp-pad); border-top:var(--wp-rule) solid var(--wp-cobalt); }
-.wp-more__drops .wp-drops{ font-size:44px; }
 .wp-more__btn{ font:inherit; font-size:clamp(14px,1.3vw,19px); letter-spacing:.03em; text-transform:uppercase; padding:18px 30px; border:var(--wp-rule) solid currentColor; background:none; color:inherit; cursor:pointer; transition:background .25s, color .25s; }
 .wp[lang="ar"] .wp-more__btn{ font-size:clamp(17px,1.5vw,22px); letter-spacing:0; }
 .wp-more__btn:hover{ background:var(--wp-fg); color:var(--wp-bg); }
@@ -330,9 +313,34 @@ html[data-lang="ar"] .wp-program__title{ font-size:18px; letter-spacing:0; text-
 html[data-lang="ar"] .wp-program__close{ font-size:16px; letter-spacing:0; }
 .wp-program__close:hover{ background:#d1d4d5; color:#292d96; }
 .wp-program:focus{ outline:none; }
-@media (max-width:899px){ .wp-index{ gap:10px; } .wp-index__label{ display:none; } .wp-more{ flex-direction:column; align-items:stretch; } .wp-more__drops{ display:none; } }
+@media (max-width:899px){ .wp-index{ gap:10px; } .wp-index__label{ display:none; } }
 @media (prefers-reduced-motion:reduce){ .wp-program.is-open, .wp-program.is-closing{ animation:none; } }
 
 /* TEMPORARY: the homepage "This week" rail is hidden while the Winter Program
    (which now covers the weekly view) is being finished. Delete this rule to bring it back. */
 #gs-outer{ display:none !important; }
+
+/* ---------- poster head ---------- */
+.wp-head{ position:relative; padding:clamp(16px,2vw,28px) var(--wp-pad) clamp(18px,2.2vw,30px); }
+.wp-head__title{ display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:6px 28px; margin-top:clamp(26px,3.6vw,56px); }
+.wp-head__name{ margin:0; font-size:clamp(30px,5vw,72px); line-height:.95; text-transform:uppercase; font-weight:400; letter-spacing:-.005em; }
+.wp-head__name[lang="ar"]{ font-weight:700; line-height:1.2; }
+.wp-head__dates{ margin:0; font-size:clamp(15px,1.7vw,24px); text-transform:uppercase; }
+/* the week nav continues the poster head: same field, thin rule between */
+.wp-head + .wp-index{ border-top:1px solid color-mix(in srgb, var(--wp-grey) 55%, transparent); }
+
+/* ---------- closing divider: the poster calligraphy + rain ---------- */
+.wp-end{ border-top:var(--wp-frame) solid var(--wp-grey); }
+.wp-end__art{ margin:0; padding:clamp(36px,6vw,96px) var(--wp-pad) clamp(28px,4.4vw,72px); }
+.wp-end__art img{ display:block; width:100%; max-width:1500px; height:auto; margin-inline:auto; user-select:none; -webkit-user-select:none; }
+.wp-end__bar{ display:flex; align-items:center; justify-content:space-between; gap:16px 24px; flex-wrap:wrap; padding:clamp(16px,2vw,26px) var(--wp-pad); border-top:1px solid color-mix(in srgb, var(--wp-grey) 55%, transparent); }
+.wp-end__name{ margin:0; font-size:12px; letter-spacing:.03em; text-transform:uppercase; }
+.wp-end__name[lang="ar"]{ font-size:16px; letter-spacing:0; }
+/* the poster strip keeps the poster's own left-to-right layout in both languages */
+.wp-head .wp-strip{ direction:ltr; }
+@media (max-width:899px){
+  .wp-head .wp-strip__lineup{ display:none; }
+  .wp-week__now{ justify-self:start; }   /* phones: get to the weekly posts sooner; the lineup is in the cards */
+  .wp-head__title{ flex-direction:column; align-items:flex-start; }
+  .wp-end__bar{ flex-direction:column; align-items:stretch; text-align:center; }
+}

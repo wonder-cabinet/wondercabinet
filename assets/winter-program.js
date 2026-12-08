@@ -179,23 +179,22 @@ function wpRender(lang){
     return '<li><button type="button" data-week="' + w.key + '" aria-label="' + T.week + ' ' + wpWeekNo(w, lang) + ', ' + wpWeekRange(w.monday, lang) + '">' + wpWeekNo(w, lang) + '</button></li>';
   }).join('');
 
+  var ar = lang === 'ar' ? ' lang="ar"' : '';
+  /* 1. Poster head: the poster's own top strip (meta / lineup EN / lineup AR / logo lockup),
+        the programme name and dates, and the week navigation as one cobalt block.
+        The navigation row stays pinned under the site top bar while the weeks scroll. */
   var html =
-  '<header class="wp-hero"><div class="wp-hero__field" data-tone="cobalt">' +
+  '<header class="wp-head" data-tone="cobalt">' +
     '<div class="wp-strip">' +
       '<p class="wp-strip__meta" lang="en">Wonder Cabinet<br>' + wpEsc(WP_PROGRAM.name.en) + '<br>' + wpEsc(WP_PROGRAM.dates.en) + '</p>' +
       lineup('en') + lineup('ar') +
-      '<p class="wp-strip__logo">' + WP_BADGE + '<span><span lang="en">Wonder Cabinet</span><span lang="ar">مجلس العجب</span></span></p>' +
+      '<p class="wp-strip__logo"><img src="assets/winter-program-logo.svg" width="280" height="85" alt="Wonder Cabinet · مجلس العجب" draggable="false"></p>' +
     '</div>' +
-    '<div class="wp-hero__meta">' +
-      '<div><p class="wp-hero__name"' + (lang === 'ar' ? ' lang="ar"' : '') + '>' + WP_PROGRAM.name[lang] + '</p>' +
-      '<p class="wp-hero__dates"' + (lang === 'ar' ? ' lang="ar"' : '') + '>' + WP_PROGRAM.dates[lang] + '</p></div>' +
+    '<div class="wp-head__title">' +
+      '<h2 class="wp-head__name" id="wp-title"' + ar + '>' + wpEsc(WP_PROGRAM.name[lang]) + '</h2>' +
+      '<p class="wp-head__dates"' + ar + '>' + wpEsc(WP_PROGRAM.dates[lang]) + '</p>' +
     '</div>' +
-    '<h2 class="wp-hero__title" id="wp-title"><span class="wp-rain" aria-hidden="true"></span>' +
-      '<span class="wp-calli" lang="ar">' + WP_PROGRAM.calli.map(function(s){ return '<span>' + s + '</span>'; }).join(' ') + '</span>' +
-      (lang === 'en' ? '<span class="wp-sr" lang="en">Wonder Cabinet ' + wpEsc(WP_PROGRAM.name.en) + '</span>' : '') +
-    '</h2>' +
-  '</div></header>' +
-  /* sticky week index: follows the scroll, jumps between weeks, opens the full programme */
+  '</header>' +
   '<nav class="wp-index" data-tone="cobalt" aria-label="' + T.jump + '">' +
     '<span class="wp-index__label" aria-hidden="true">' + T.weeks + '</span>' +
     '<ul class="wp-index__chips">' + chips + '</ul>' +
@@ -203,11 +202,17 @@ function wpRender(lang){
     '<button type="button" class="wp-index__full wp-open-program" aria-expanded="false" aria-controls="wp-program">' + T.full + '</button>' +
   '</nav>';
 
+  /* 2. The weekly posts */
   weeks.forEach(function(w, idx){ html += wpWeekHtml(w, idx, lang, other, T); });
 
-  html += '<div class="wp-more" data-tone="' + (weeks.length % 2 ? 'cobalt' : 'grey') + '">' +
-    '<span class="wp-more__drops" aria-hidden="true">' + wpDrops('more', 6, 2) + '</span>' +
-    '<button type="button" class="wp-more__btn wp-open-program" aria-expanded="false" aria-controls="wp-program">' + T.full + '</button></div>';
+  /* 3. Closing divider: the poster's calligraphy and rain, exactly as drawn on the poster,
+        then the full-programme button. Separates the season from the rest of the site. */
+  html += '<footer class="wp-end" data-tone="cobalt">' +
+    '<figure class="wp-end__art"><img src="assets/winter-program-calligraphy.svg" width="1352" height="817" loading="lazy" decoding="async" draggable="false" lang="ar" alt="' +
+      wpEsc(WP_PROGRAM.calli.join(' ')) + '"></figure>' +
+    '<div class="wp-end__bar"><p class="wp-end__name"' + ar + '>' + wpEsc(WP_PROGRAM.name[lang]) + ' · ' + wpEsc(WP_PROGRAM.dates[lang]) + '</p>' +
+    '<button type="button" class="wp-more__btn wp-open-program" aria-expanded="false" aria-controls="wp-program">' + T.full + '</button></div>' +
+  '</footer>';
 
   var root = document.getElementById('winter-program');
   root.lang = lang; root.dir = lang === 'ar' ? 'rtl' : 'ltr';
