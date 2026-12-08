@@ -39,11 +39,3 @@ jobs:
         env:
           SANITY_AUTH_TOKEN: ${{ secrets.SANITY_AUTH_TOKEN }}
         run: npx sanity deploy -y
-
-      # Refreshes the schema registry so tools outside Studio (e.g. Claude's
-      # Sanity connector) see new types. Non-fatal if it fails.
-      - name: Deploy schema registry
-        continue-on-error: true
-        env:
-          SANITY_AUTH_TOKEN: ${{ secrets.SANITY_AUTH_TOKEN }}
-        run: npx sanity@latest schema deploy
