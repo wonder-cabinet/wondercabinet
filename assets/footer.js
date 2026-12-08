@@ -13,8 +13,26 @@
   var DATASET = "production";
   var API_VERSION = "v2024-01-01";
 
+  var NEWS_API = "https://avfwotyrqceoinzwszsh.supabase.co/rest/v1/rpc/subscribe_newsletter";
+  var NEWS_KEY = "sb_publishable_RErfLd2iKXrbB-AmRECAAQ_PhQlr2vm";
+
   var FOOTER_HTML = `
-  <div class="foot-cols">
+  <div class="foot-news">
+    <div class="foot-news-text">
+      <div class="foot-col-head"><span class="en-only">Newsletter</span><span class="ar-only ar" dir="rtl">النشرة البريدية</span></div>
+      <p><span class="en-only">What's on at the Wonder Cabinet, once a week.</span><span class="ar-only ar" dir="rtl">برنامج مجلس العجب، مرة كل أسبوع.</span></p>
+    </div>
+    <form class="foot-news-form" novalidate>
+      <input type="email" name="email" autocomplete="email" inputmode="email" required aria-label="Email" placeholder="email@example.com" dir="ltr">
+      <button type="submit"><span class="en-only">Subscribe</span><span class="ar-only ar">اشترك</span></button>
+      <p class="foot-news-msg" role="status" aria-live="polite"></p>
+    </form>
+  </div>
+  <button type="button" class="foot-toggle" aria-expanded="false" aria-controls="foot-cols">
+    <span class="foot-toggle-info"><span class="en-only">Karkafeh Street, Bethlehem · 9:00 – 23:00</span><span class="ar-only ar" dir="rtl">شارع كركفة، بيت لحم · ٩:٠٠ – ٢٣:٠٠</span></span>
+    <span class="foot-toggle-label"><span class="en-only">More</span><span class="ar-only ar">المزيد</span><i aria-hidden="true"></i></span>
+  </button>
+  <div class="foot-cols" id="foot-cols">
     <div class="foot-col">
       <div class="foot-col-head">The Wonder Cabinet</div>
       <div class="foot-col-body">
@@ -40,7 +58,6 @@
         <a id="footer-instagram" href="https://www.instagram.com/wonder.cabinet/" target="_blank" rel="noopener">Instagram</a>
         <a id="footer-facebook" href="https://www.facebook.com/wondercabinetbethlehem" target="_blank" rel="noopener">Facebook</a>
         <a id="footer-whatsapp" href="https://chat.whatsapp.com/I8ETsHie2Ye87kURhWnZY1" target="_blank" rel="noopener">WhatsApp</a>
-        <button class="foot-newsletter-btn">Subscribe to Newsletter</button>
       </div>
     </div>
     <div class="foot-col">
@@ -63,6 +80,32 @@
     var el = document.getElementById("visit");
     if (!el) return;
     el.innerHTML = FOOTER_HTML;
+    var tg = el.querySelector(".foot-toggle");
+    tg.addEventListener("click", function () {
+      var open = el.classList.toggle("foot-open");
+      tg.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    var form = el.querySelector(".foot-news-form");
+    var msg = form.querySelector(".foot-news-msg");
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var ar = document.documentElement.getAttribute("data-lang") === "ar";
+      var input = form.email, btn = form.querySelector("button");
+      var say = function (en, arT, bad) { msg.textContent = ar ? arT : en; msg.classList.toggle("is-bad", !!bad); };
+      if (!input.value.trim() || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(input.value.trim())) {
+        say("Please enter a valid email.", "يرجى إدخال بريد إلكتروني صالح.", true); input.focus(); return;
+      }
+      btn.disabled = true; say("…", "…");
+      fetch(NEWS_API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: NEWS_KEY, Authorization: "Bearer " + NEWS_KEY },
+        body: JSON.stringify({ p_email: input.value.trim(), p_lang: ar ? "ar" : "en", p_source: location.pathname.slice(0, 60) })
+      }).then(function (r) { return r.json(); }).then(function (j) {
+        if (j && j.ok) { say("You're on the list. Thank you!", "تمت إضافتك إلى القائمة. شكراً لك!"); input.value = ""; form.classList.add("is-done"); }
+        else say("That email doesn't look right.", "هذا البريد الإلكتروني غير صالح.", true);
+      }).catch(function () { say("Something went wrong. Please try again.", "حدث خطأ. يرجى المحاولة مرة أخرى.", true); })
+        .then(function () { btn.disabled = false; });
+    });
   }
 
   // Exposed so a page that's already fetching siteSettings for its own
