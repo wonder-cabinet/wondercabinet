@@ -556,7 +556,7 @@ body.viewing-past .topbar{
   display: flex; justify-content: space-between; align-items: center;
   padding: 18px clamp(24px, 4vw, 56px);
   font-size: 11px; letter-spacing: 0; text-transform: uppercase;
-  font-weight: 700; opacity: .35; color: var(--ink);
+  font-weight: 700; color: var(--ink);
 }
 .foot-base a{ color: inherit; text-decoration: none; }
 .foot-base a:hover{ opacity: .7; text-decoration: underline; }

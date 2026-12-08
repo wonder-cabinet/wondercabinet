@@ -78,7 +78,7 @@
   </div>
   <div class="foot-base">
     <span>© Wonder Cabinet · Bethlehem, Palestine</span>
-    <span><a href="/">مجلس العجب</a></span>
+    <span dir="rtl" lang="ar">© <a href="/">مجلس العجب</a> · بيت لحم، فلسطين</span>
   </div>`;
 
   function mount() {
