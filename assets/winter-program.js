@@ -103,7 +103,7 @@ function wpCard(ev, tone, lang){
     var len = ev.title.ar.length, size = len > 26 ? 'l' : len > 15 ? 'm' : 's';
     media =
       '<div class="wp-card__media wp-card__media--empty" data-tone="' + wpInverse(tone) + '" aria-hidden="true">' +
-        '<div class="wp-mini__strip"><p style="margin:0" lang="en"><span>The Wonder Cabinet</span><span>' + wpEsc(WP_PROGRAM.name.en) + '</span></p>' +
+        '<div class="wp-mini__strip"><p style="margin:0" lang="en"><span>Wonder Cabinet</span><span>' + wpEsc(WP_PROGRAM.name.en) + '</span></p>' +
         '<p style="margin:0" lang="ar"><span>مجلس العجب</span><span>' + wpEsc(WP_PROGRAM.name.ar) + '</span></p></div>' +
         '<div class="wp-mini__field"><div class="wp-rain"></div><p class="wp-mini__title" data-len="' + size + '"><span class="wp-calli" lang="ar"><span>' + wpLines(ev.title.ar) + '</span></span></p></div>' +
       '</div>';
@@ -182,7 +182,7 @@ function wpRender(lang){
   var html =
   '<header class="wp-hero"><div class="wp-hero__field" data-tone="cobalt">' +
     '<div class="wp-strip">' +
-      '<p class="wp-strip__meta" lang="en">The Wonder Cabinet<br>' + wpEsc(WP_PROGRAM.name.en) + '<br>' + wpEsc(WP_PROGRAM.dates.en) + '</p>' +
+      '<p class="wp-strip__meta" lang="en">Wonder Cabinet<br>' + wpEsc(WP_PROGRAM.name.en) + '<br>' + wpEsc(WP_PROGRAM.dates.en) + '</p>' +
       lineup('en') + lineup('ar') +
       '<p class="wp-strip__logo">' + WP_BADGE + '<span><span lang="en">Wonder Cabinet</span><span lang="ar">مجلس العجب</span></span></p>' +
     '</div>' +
@@ -192,7 +192,7 @@ function wpRender(lang){
     '</div>' +
     '<h2 class="wp-hero__title" id="wp-title"><span class="wp-rain" aria-hidden="true"></span>' +
       '<span class="wp-calli" lang="ar">' + WP_PROGRAM.calli.map(function(s){ return '<span>' + s + '</span>'; }).join(' ') + '</span>' +
-      (lang === 'en' ? '<span class="wp-sr" lang="en">The Wonder Cabinet ' + wpEsc(WP_PROGRAM.name.en) + '</span>' : '') +
+      (lang === 'en' ? '<span class="wp-sr" lang="en">Wonder Cabinet ' + wpEsc(WP_PROGRAM.name.en) + '</span>' : '') +
     '</h2>' +
   '</div></header>' +
   /* sticky week index: follows the scroll, jumps between weeks, opens the full programme */

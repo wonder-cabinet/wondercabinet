@@ -39,7 +39,7 @@
   </button>
   <div class="foot-cols" id="foot-cols">
     <div class="foot-col">
-      <div class="foot-col-head">The Wonder Cabinet</div>
+      <div class="foot-col-head">Wonder Cabinet</div>
       <div class="foot-col-body">
         <p id="footer-address">Karkafeh Street<br>Bethlehem, Palestine<br>(Next to Arij)</p>
         <p id="footer-hours">Every day<br>9:00 – 23:00</p>
@@ -77,7 +77,7 @@
     </div>
   </div>
   <div class="foot-base">
-    <span>© The Wonder Cabinet · Bethlehem, Palestine</span>
+    <span>© Wonder Cabinet · Bethlehem, Palestine</span>
     <span><a href="/">مجلس العجب</a></span>
   </div>`;
 
