@@ -3,13 +3,15 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>The Wonder Cabinet – مجلس العجب · Bethlehem, Palestine</title>
+<title>Wonder Cabinet – مجلس العجب · Bethlehem, Palestine</title>
 <meta name="description" content="A space for art production and cultural development in Bethlehem, Palestine.">
 <meta property="og:type" content="profile">
-<meta property="og:site_name" content="The Wonder Cabinet">
-<meta property="og:title" content="The Wonder Cabinet" id="og-title-meta">
+<meta property="og:site_name" content="Wonder Cabinet">
+<meta property="og:title" content="Wonder Cabinet" id="og-title-meta">
 <meta property="og:description" content="A space for art production and cultural development in Bethlehem, Palestine." id="og-desc-meta">
-<meta property="og:image" content="" id="og-image-meta">
+<meta property="og:image" content="https://wondercabinet.space/assets/share/default.jpg" id="og-image-meta">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/assets/app.css?v=125" />
 <link rel="stylesheet" href="/assets/hover.css?v=4" />
@@ -281,11 +283,11 @@
   } else {
     root.innerHTML = buildArtistPanel(artist);
 
-    document.title = `${artist.name}${artist.nameAr ? ' · ' + artist.nameAr : ''} – The Wonder Cabinet`;
+    document.title = `${artist.name}${artist.nameAr ? ' · ' + artist.nameAr : ''} – Wonder Cabinet`;
     const ogTitle = document.getElementById('og-title-meta');
     const ogDesc = document.getElementById('og-desc-meta');
     const ogImg = document.getElementById('og-image-meta');
-    if (ogTitle) ogTitle.setAttribute('content', `${artist.name} – The Wonder Cabinet`);
+    if (ogTitle) ogTitle.setAttribute('content', `${artist.name} – Wonder Cabinet`);
     if (ogDesc && artist.bio.length) ogDesc.setAttribute('content', artist.bio[0].slice(0, 200));
     if (ogImg && artist.photo) ogImg.setAttribute('content', artist.photo);
   }

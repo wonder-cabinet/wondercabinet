@@ -31,7 +31,7 @@
     const ps=await groq(`*[_type=="project"]|order(year desc){title,subtitle,"slug":slug.current,type,status,year,wonderCabinetRole,coverImage,
       "editions":count(*[_type=="residency"&&project._ref==^._id]),"events":count(*[_type=="event"&&relatedProject._ref==^._id])}`)||[];
     root.innerHTML=`<h1><span class="en-only">Projects</span><span class="ar-only ar" dir="rtl">مشاريع</span></h1>
-      <p class="pj-sub"><span class="en-only">Performances, artworks, residencies and games produced, co-produced or presented by The Wonder Cabinet.</span><span class="ar-only ar" dir="rtl">عروض وأعمال فنية وإقامات وألعاب ينتجها مجلس العجب أو يشارك في إنتاجها أو يقدّمها.</span></p>
+      <p class="pj-sub"><span class="en-only">Performances, artworks, residencies and games produced, co-produced or presented by Wonder Cabinet.</span><span class="ar-only ar" dir="rtl">عروض وأعمال فنية وإقامات وألعاب ينتجها مجلس العجب أو يشارك في إنتاجها أو يقدّمها.</span></p>
       <div class="pj-grid">${ps.filter(p=>p.slug).map(p=>`<a class="pj-card" href="/projects/${encodeURIComponent(p.slug)}">
         ${p.coverImage?`<img loading="lazy" alt="" src="${img(p.coverImage,800)}">`:''}
         <span class="pj-k">${esc([p.type,p.year].filter(Boolean).join(' · '))}</span>
@@ -54,7 +54,7 @@
   try{if(p&&new URLSearchParams(location.search).has('id'))history.replaceState(null,'','/projects/'+encodeURIComponent(id)+location.hash);}catch(_){}
   if(!p){root.innerHTML=`<h1>Project not found.</h1><p><a href="/projects">← All projects</a></p>`;return;}
   const tEn=(p.title&&(p.title.en||p.title.ar))||'Project';
-  document.title=`${tEn} · The Wonder Cabinet`;
+  document.title=`${tEn} · Wonder Cabinet`;
   const m=(k,v)=>v?`<span><b>${k}</b>${esc(v)}</span>`:'';
   const names=a=>(a||[]).filter(Boolean).map(x=>x.slug?`<a href="/artists/${encodeURIComponent(x.slug)}">${L(x.n)}</a>`:L(x.n)).join(', ');
   const block=b=>{
