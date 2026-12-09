@@ -12,14 +12,20 @@
 //        (a button, not an instant unsubscribe, because mail scanners open links)
 //   POST /api/news?a=unsub&t=…     unsubscribes. Also the RFC 8058 one-click
 //        target named in the List-Unsubscribe-Post header.
+//   POST /api/news?a=send          admin only (Authorization: Bearer NEWS_ADMIN_TOKEN):
+//        preview / test-send / send an issue. See sendIssue() below and
+//        scripts/news-send.mjs, which is the way to call it.
 //
 // Data: Supabase project `wonder-cabinet`, schema `newsletter`
 // (functions subscribe / confirm / unsubscribe — see supabase/newsletter/).
 // Mail: lib/news-mail.mjs (NEWS_MAIL_PROVIDER=log|ses|resend; default log).
 
-import { rpc, insert } from "../lib/news-db.mjs";
-import { sendMail } from "../lib/news-mail.mjs";
-import { welcomeEmail, page } from "../lib/news-templates.mjs";
+import { timingSafeEqual } from "node:crypto";
+import { rpc, insert, select } from "../lib/news-db.mjs";
+import { sendMail, sendMany, mailProvider } from "../lib/news-mail.mjs";
+import { welcomeEmail, issueEmail, page } from "../lib/news-templates.mjs";
+
+export const config = { maxDuration: 60 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -118,6 +124,107 @@ async function unsubscribe(req, res, token) {
   }
 }
 
+// ── admin: sending an issue ─────────────────────────────────────────────
+// Body { issue: <uuid>, mode, … }
+//   mode "preview" { lang }          → { subject, html, text } (sends nothing)
+//   mode "status"                    → { issue, audience, progress }
+//   mode "test"    { to: [..≤5], lang: "en"|"ar"|"both" } → sends the issue to those
+//                  addresses only (logged in `sends` as kind 'test')
+//   mode "send"    { confirm: <same uuid> } → queues every active subscriber
+//                  (first call only), then sends batches for ~45 s and returns
+//                  progress. Call again until progress.remaining is 0.
+//   mode "retry"   { confirm: <same uuid> } → puts failed rows back in the queue, then as "send"
+const SEND_BUDGET_MS = 45_000;
+const BATCH = 100;
+
+function isAdmin(req) {
+  const want = process.env.NEWS_ADMIN_TOKEN || "";
+  const got = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+  if (want.length < 24 || got.length !== want.length) return false;
+  return timingSafeEqual(Buffer.from(got), Buffer.from(want));
+}
+
+const unsubLink = (base, token, lang) => `${base}/api/news?a=unsub&t=${token}&l=${lang}`;
+const listHeaders = (unsubUrl) => ({
+  "List-Unsubscribe": `<${unsubUrl}>`,
+  "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+});
+
+async function sendIssue(req, res) {
+  if (!isAdmin(req)) return res.status(401).json({ error: "Unauthorized" });
+  const body = parseBody(req);
+  const id = String(body.issue || "");
+  if (!UUID.test(id)) return res.status(400).json({ error: "issue must be an issue id" });
+  const [issue] = await select("issues", `id=eq.${id}&select=*`);
+  if (!issue) return res.status(404).json({ error: "No such issue" });
+  const base = siteUrl(req);
+  const mode = body.mode;
+
+  if (mode === "preview") {
+    const mail = issueEmail({ issue, lang: body.lang, unsubUrl: unsubLink(base, "00000000-0000-0000-0000-000000000000", body.lang === "ar" ? "ar" : "en") });
+    return res.status(200).json(mail);
+  }
+
+  if (mode === "status") {
+    const [audience, progress] = await Promise.all([rpc("audience_count"), rpc("issue_progress", { p_issue_id: id })]);
+    return res.status(200).json({ issue: { id, title: issue.title, status: issue.status, sent_at: issue.sent_at }, provider: mailProvider(), audience, progress });
+  }
+
+  if (mode === "test") {
+    const to = (Array.isArray(body.to) ? body.to : [body.to]).map((x) => String(x || "").trim()).filter((x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+    if (!to.length || to.length > 5) return res.status(400).json({ error: "to: 1 to 5 addresses" });
+    const langs = body.lang === "both" ? ["en", "ar"] : [body.lang === "ar" ? "ar" : "en"];
+    const msgs = [];
+    for (const addr of to) for (const l of langs) {
+      const unsubUrl = unsubLink(base, "00000000-0000-0000-0000-000000000000", l);
+      const mail = issueEmail({ issue, lang: l, unsubUrl });
+      msgs.push({ to: addr, subject: `[TEST ${mail.lang.toUpperCase()}] ${mail.subject}`, html: mail.html, text: mail.text, headers: listHeaders(unsubUrl) });
+    }
+    const results = await sendMany(msgs);
+    const rows = results.map((r, i) => ({
+      kind: "test", issue_id: id, to_email: msgs[i].to, attempts: 1,
+      status: r.ok ? "sent" : "failed", provider: r.provider || mailProvider(),
+      provider_message_id: r.id || null, error: r.ok ? null : r.error,
+      sent_at: r.ok ? new Date().toISOString() : null,
+    }));
+    try { await insert("sends", rows); } catch (err) { console.error("[news] logging test sends failed", err); }
+    return res.status(200).json({ provider: mailProvider(), results: results.map((r, i) => ({ to: msgs[i].to, subject: msgs[i].subject, ...r })) });
+  }
+
+  if (mode === "send" || mode === "retry") {
+    if (body.confirm !== id) return res.status(400).json({ error: "confirm must repeat the issue id" });
+    if (mailProvider() === "log") return res.status(409).json({ error: "NEWS_MAIL_PROVIDER is 'log': set it to 'ses' before sending to subscribers" });
+    if (issue.status === "cancelled") return res.status(409).json({ error: "Issue is cancelled" });
+
+    if (mode === "retry") await rpc("requeue_failed", { p_issue_id: id });
+    if (issue.status === "draft" || issue.status === "scheduled") await rpc("queue_issue", { p_issue_id: id });
+    else if (issue.status === "sent" && mode === "send") {
+      return res.status(200).json({ progress: await rpc("issue_progress", { p_issue_id: id }) });
+    }
+
+    const started = Date.now();
+    let sent = 0, failed = 0;
+    while (Date.now() - started < SEND_BUDGET_MS) {
+      const rows = await rpc("claim_sends", { p_issue_id: id, p_limit: BATCH });
+      if (!rows.length) break;
+      const msgs = rows.map((r) => {
+        const unsubUrl = unsubLink(base, r.unsubscribe_token, r.lang);
+        const mail = issueEmail({ issue, lang: r.lang, unsubUrl });
+        return { to: r.email, subject: mail.subject, html: mail.html, text: mail.text, headers: listHeaders(unsubUrl) };
+      });
+      const results = await sendMany(msgs);
+      results.forEach((r) => (r.ok ? sent++ : failed++));
+      await rpc("finish_sends", {
+        p_results: results.map((r, i) => ({ send_id: rows[i].send_id, ok: r.ok, provider: r.provider || mailProvider(), id: r.id || null, error: r.error || null })),
+      });
+    }
+    const progress = await rpc("issue_progress", { p_issue_id: id });
+    return res.status(200).json({ this_call: { sent, failed }, progress });
+  }
+
+  return res.status(400).json({ error: "mode must be preview, status, test, send or retry" });
+}
+
 export default async function handler(req, res) {
   const q = req.query || {};
   const action = q.a;
@@ -127,6 +234,14 @@ export default async function handler(req, res) {
   if (!action) {
     if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
     return subscribe(req, res);
+  }
+
+  if (action === "send") {
+    if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
+    try { return await sendIssue(req, res); } catch (err) {
+      console.error("[news] send failed", err);
+      return res.status(500).json({ error: String(err.message || err).slice(0, 300) });
+    }
   }
 
   if (action !== "confirm" && action !== "unsub") return res.status(400).json({ error: "Unknown action" });
