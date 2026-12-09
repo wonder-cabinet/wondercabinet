@@ -36,7 +36,8 @@ Exposed schemas (done 8 Dec 2026).
 | `NEWS_SUPABASE_URL` | `https://jernaxqwkwoqwxvzgoxz.supabase.co` |
 | `NEWS_SUPABASE_SERVICE_KEY` | secret key `sb_secret_…` from Supabase → Project Settings → API Keys → Secret keys (sensitive). A legacy service_role JWT also works until Supabase retires it. |
 | `NEWS_MAIL_PROVIDER` | `log` (default, sends nothing) · `ses` · `resend` |
-| `NEWS_FROM` | `Wonder Cabinet <news@wondercabinet.space>` |
+| `NEWS_FROM` | `Wonder Cabinet <news@wondercabinet.space>` (default). Any address on the verified domain; no mailbox needed |
+| `NEWS_REPLY_TO` | optional, where replies go (e.g. `office@wondercabinet.space`). Unset → replies go to `NEWS_FROM` |
 | `NEWS_SITE_URL` | optional; defaults to the host the request came in on |
 | `AWS_SES_REGION`, `AWS_SES_ACCESS_KEY_ID`, `AWS_SES_SECRET_ACCESS_KEY`, `AWS_SES_CONFIG_SET` | for `ses` |
 | `RESEND_API_KEY` | for `resend` |
