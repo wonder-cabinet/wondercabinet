@@ -15,6 +15,9 @@
 //   POST /api/news?a=send          admin only (Authorization: Bearer NEWS_ADMIN_TOKEN):
 //        preview / test-send / send an issue. See sendIssue() below and
 //        scripts/news-send.mjs, which is the way to call it.
+//   POST /api/news?a=ses           Amazon SNS → SES bounces and complaints
+//        (signature-checked; only NEWS_SNS_TOPIC_ARN). Hard bounces and spam
+//        complaints take the subscriber off the list. See lib/news-sns.mjs.
 //
 // Data: Supabase project `wonder-cabinet`, schema `newsletter`
 // (functions subscribe / confirm / unsubscribe — see supabase/newsletter/).
@@ -24,6 +27,7 @@ import { timingSafeEqual } from "node:crypto";
 import { rpc, insert, select } from "../lib/news-db.mjs";
 import { sendMail, sendMany, mailProvider } from "../lib/news-mail.mjs";
 import { welcomeEmail, issueEmail, page } from "../lib/news-templates.mjs";
+import { verifySns, confirmSubscription, sesFeedback } from "../lib/news-sns.mjs";
 
 export const config = { maxDuration: 60 };
 
@@ -225,6 +229,34 @@ async function sendIssue(req, res) {
   return res.status(400).json({ error: "mode must be preview, status, test, send or retry" });
 }
 
+// ── SES feedback through SNS ────────────────────────────────────────────
+async function sesWebhook(req, res) {
+  const m = parseBody(req);
+  try {
+    await verifySns(m);
+  } catch (err) {
+    console.error("[news] SNS rejected:", err.message);
+    return res.status(403).json({ error: "Forbidden" });
+  }
+  try {
+    if (m.Type === "SubscriptionConfirmation") {
+      await confirmSubscription(m);
+      console.log("[news] SNS subscription confirmed", m.TopicArn);
+    } else if (m.Type === "Notification") {
+      const fb = sesFeedback(m.Message);
+      if (fb) {
+        const r = await rpc("record_feedback", fb);
+        console.log(`[news] SES ${fb.p_kind} ${fb.p_bounce_type || ""} → ${JSON.stringify(r)}`);
+      }
+    }
+    return res.status(200).json({ ok: true });
+  } catch (err) {
+    // non-2xx makes SNS retry later
+    console.error("[news] SES feedback failed", err);
+    return res.status(500).json({ ok: false });
+  }
+}
+
 export default async function handler(req, res) {
   const q = req.query || {};
   const action = q.a;
@@ -234,6 +266,11 @@ export default async function handler(req, res) {
   if (!action) {
     if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
     return subscribe(req, res);
+  }
+
+  if (action === "ses") {
+    if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
+    return sesWebhook(req, res);
   }
 
   if (action === "send") {
