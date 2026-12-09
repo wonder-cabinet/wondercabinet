@@ -11,6 +11,7 @@ Migrations, applied in order (already applied to the live project):
 3. `003_subscribe_returns_ids.sql` — `subscribe` also returns `id` and `unsubscribe_token`
 4. `004_single_opt_in.sql` — single opt-in: sign-up is active at once + welcome email ("Didn't sign up? Unsubscribe here")
 5. `005_issue_sending.sql` — sending issues: `queue_issue`, `claim_sends`, `finish_sends`, `issue_progress`, `requeue_failed`, `audience_count`
+6. `006_bounces.sql` — `record_feedback`: SES hard bounces / spam complaints take the subscriber off the list
 
 Functions (called from `api/news.mjs` via `lib/news-db.mjs`):
 
@@ -25,6 +26,7 @@ Functions (called from `api/news.mjs` via `lib/news-db.mjs`):
 | `newsletter.issue_progress(p_issue_id)` | `{issue_status, remaining, counts}`; marks the issue `sent` when nothing is left |
 | `newsletter.requeue_failed(p_issue_id)` | failed rows (under 5 attempts) put back in the queue |
 | `newsletter.audience_count()` | active subscribers `{total, en, ar}` |
+| `newsletter.record_feedback(p_kind, p_message_id, p_emails, p_bounce_type, p_reason)` | `bounce` + `Permanent` → subscriber `bounced`; `complaint` → `complained`; soft bounces only noted on the send |
 
 The `newsletter` schema must be listed in Supabase → Project Settings → Data API →
 Exposed schemas (done 8 Dec 2026).
@@ -42,6 +44,7 @@ Exposed schemas (done 8 Dec 2026).
 | `AWS_SES_REGION`, `AWS_SES_ACCESS_KEY_ID`, `AWS_SES_SECRET_ACCESS_KEY`, `AWS_SES_CONFIG_SET` | for `ses` |
 | `RESEND_API_KEY` | for `resend` |
 | `NEWS_ADMIN_TOKEN` | long random string (32+ chars); protects `/api/news?a=send` |
+| `NEWS_SNS_TOPIC_ARN` | the SNS topic SES feedback comes from; the webhook rejects every other topic |
 | `NEWS_SEND_RATE` | emails per second (default 10). Keep at or below the SES "maximum send rate" |
 
 ## Sending an issue
@@ -68,4 +71,12 @@ Exposed schemas (done 8 Dec 2026).
 4. Vercel env: `NEWS_MAIL_PROVIDER=ses`, `AWS_SES_REGION=eu-central-1`, `AWS_SES_ACCESS_KEY_ID`,
    `AWS_SES_SECRET_ACCESS_KEY`, `NEWS_ADMIN_TOKEN`, `NEWS_SEND_RATE`. Switching the provider to `ses`
    also makes the welcome email real.
-5. Before the SendFox import: bounce and complaint handling (configuration set → SNS → webhook).
+5. Bounces and complaints (do this before the SendFox import):
+   - SNS (eu-central-1) → create a Standard topic `wondercabinet-ses-feedback`.
+   - SES → Configuration sets → create `wondercabinet-news` → Event destinations → add one:
+     event types **Hard bounces** and **Complaints** (Bounces + Complaints), destination the SNS topic.
+   - Vercel env: `AWS_SES_CONFIG_SET=wondercabinet-news`, `NEWS_SNS_TOPIC_ARN=<the topic ARN>`. Redeploy.
+   - SNS → the topic → Create subscription → HTTPS → `https://wondercabinet.space/api/news?a=ses`.
+     The webhook confirms it by itself; the subscription shows "Confirmed" within a few seconds.
+   - Test: `node scripts/news-send.mjs test <issue-id> bounce@simulator.amazonses.com en` should log
+     "SES bounce Permanent" in the Vercel function log (the simulator address isn't a subscriber, so nothing changes).
