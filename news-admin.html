@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Newsletter admin · Wonder Cabinet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<style>
+  /* Newsletter admin. Talks to /api/news?a=admin with the admin token
+     (kept in this tab's sessionStorage only). Nothing on this page sends email. */
+  :root { --bg:#f6f3ea; --ink:#1d24ff; --soft:rgba(29,36,255,.08); --line:rgba(29,36,255,.25); --warn:#b3261e; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 Helvetica,Arial,sans-serif; }
+  a { color:inherit; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:16px 24px; border-bottom:1px solid var(--ink); }
+  header .brand { font-size:13px; letter-spacing:.04em; text-transform:uppercase; }
+  nav { display:flex; gap:4px; flex-wrap:wrap; padding:0 24px; border-bottom:1px solid var(--line); }
+  nav button { background:none; border:0; border-bottom:2px solid transparent; padding:12px 10px; color:var(--ink); font:inherit; cursor:pointer; }
+  nav button.on { border-bottom-color:var(--ink); }
+  nav button[disabled] { opacity:.4; cursor:default; }
+  main { padding:24px; max-width:1180px; margin:0 auto; }
+  h1 { font-family:"Instrument Serif",Georgia,serif; font-style:italic; font-weight:400; font-size:40px; margin:0 0 20px; }
+  h2 { font-size:15px; text-transform:uppercase; letter-spacing:.04em; margin:28px 0 12px; font-weight:400; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px; }
+  input,select,textarea { font:inherit; color:var(--ink); background:#fff; border:1px solid var(--line); padding:8px 10px; border-radius:0; }
+  input:focus,select:focus,textarea:focus,button:focus-visible { outline:2px solid var(--ink); outline-offset:1px; }
+  button.b { font:inherit; background:var(--ink); color:var(--bg); border:1px solid var(--ink); padding:8px 16px; cursor:pointer; }
+  button.b.ghost { background:transparent; color:var(--ink); }
+  button.b.danger { background:var(--warn); border-color:var(--warn); }
+  button.b:disabled { opacity:.4; cursor:default; }
+  table { width:100%; border-collapse:collapse; }
+  th,td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-weight:400; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  tr:hover td { background:var(--soft); }
+  .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:12px; }
+  .card { border:1px solid var(--ink); padding:14px; }
+  .card .n { font-family:"Instrument Serif",Georgia,serif; font-style:italic; font-size:40px; line-height:1; }
+  .card .l { font-size:12px; text-transform:uppercase; letter-spacing:.04em; margin-top:6px; }
+  .pill { display:inline-block; font-size:12px; padding:1px 8px; border:1px solid var(--line); margin:0 4px 2px 0; }
+  .st-active { background:var(--ink); color:var(--bg); border-color:var(--ink); }
+  .st-bounced,.st-complained { border-color:var(--warn); color:var(--warn); }
+  .muted { opacity:.65; }
+  .note { background:var(--soft); padding:12px 14px; margin:12px 0; }
+  .warn { color:var(--warn); }
+  .hide { display:none !important; }
+  #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--ink); color:var(--bg); padding:10px 18px; display:none; z-index:10; }
+  #login { max-width:420px; margin:12vh auto; padding:0 24px; }
+  #login input { width:100%; margin:12px 0; }
+  .pager { display:flex; gap:10px; align-items:center; margin-top:12px; }
+  .summary td:first-child { width:260px; }
+</style>
+</head>
+<body>
+
+<section id="login">
+  <h1>Newsletter admin</h1>
+  <p>Enter the admin token (the <code>NEWS_ADMIN_TOKEN</code> value from Vercel). It's kept only in this browser tab.</p>
+  <form id="loginForm"><input id="tokenIn" type="password" autocomplete="current-password" placeholder="Admin token" required><button class="b">Open</button></form>
+  <p id="loginErr" class="warn"></p>
+</section>
+
+<div id="app" class="hide">
+  <header><span class="brand">Wonder Cabinet · Newsletter admin</span><button class="b ghost" id="logout">Log out</button></header>
+  <nav>
+    <button data-tab="overview" class="on">Overview</button>
+    <button data-tab="subscribers">Subscribers</button>
+    <button data-tab="lists">Lists</button>
+    <button data-tab="import">Import</button>
+    <button disabled title="Coming in the next update">Emails &amp; templates</button>
+    <button disabled title="Coming in the next update">Analytics</button>
+  </nav>
+  <main>
+
+    <!-- OVERVIEW -->
+    <section data-pane="overview">
+      <h1>Overview</h1>
+      <div class="cards" id="statCards"></div>
+      <h2>Lists</h2>
+      <div id="overviewLists"></div>
+    </section>
+
+    <!-- SUBSCRIBERS -->
+    <section data-pane="subscribers" class="hide">
+      <h1>Subscribers</h1>
+      <div class="row">
+        <input id="sq" type="search" placeholder="Search email or name" size="28">
+        <select id="sStatus"><option value="">Any status</option><option>active</option><option>unsubscribed</option><option>bounced</option><option>complained</option><option>pending</option></select>
+        <select id="sList"><option value="">All lists</option></select>
+        <button class="b ghost" id="sExport">Download CSV</button>
+      </div>
+      <div class="row" id="bulk">
+        <span id="selCount" class="muted">0 selected</span>
+        <select id="bulkList"><option value="">Choose a list…</option></select>
+        <button class="b ghost" data-bulk="add">Add to list</button>
+        <button class="b ghost" data-bulk="remove">Remove from list</button>
+        <button class="b ghost" data-bulk="unsubscribed">Unsubscribe</button>
+        <button class="b ghost" data-bulk="active">Re-activate</button>
+      </div>
+      <table>
+        <thead><tr><th><input type="checkbox" id="selAll" aria-label="Select all"></th><th>Email</th><th>Name</th><th>Lang</th><th>Status</th><th>Lists</th><th>Source</th><th>Joined</th></tr></thead>
+        <tbody id="subRows"></tbody>
+      </table>
+      <div class="pager"><button class="b ghost" id="prev">← Previous</button><span id="pageInfo"></span><button class="b ghost" id="next">Next →</button></div>
+      <p class="muted">Bounced and complained addresses can't be re-activated: emailing them again would hurt delivery for everyone.</p>
+    </section>
+
+    <!-- LISTS -->
+    <section data-pane="lists" class="hide">
+      <h1>Lists</h1>
+      <p class="muted">A list is a group of subscribers. Someone can be on several lists. Unsubscribing takes a person off every list.</p>
+      <form class="row" id="listForm">
+        <input id="lName" placeholder="New list name" maxlength="80" required>
+        <input id="lDesc" placeholder="Description (optional)" size="40" maxlength="500">
+        <button class="b">Create list</button>
+      </form>
+      <table>
+        <thead><tr><th>Name</th><th>Description</th><th>Active</th><th>Total</th><th></th></tr></thead>
+        <tbody id="listRows"></tbody>
+      </table>
+    </section>
+
+    <!-- IMPORT -->
+    <section data-pane="import" class="hide">
+      <h1>Import</h1>
+      <div class="note">Only import people who agreed to get Wonder Cabinet's newsletter (for example your SendFox list). Importing sends <b>no email</b>. People who already unsubscribed, bounced or marked us as spam are <b>never</b> re-subscribed.</div>
+      <h2>1 · Choose a CSV file</h2>
+      <div class="row"><input type="file" id="iFile" accept=".csv,text/csv"><span id="iFileInfo" class="muted"></span></div>
+      <div id="iMap" class="hide">
+        <h2>2 · Match the columns</h2>
+        <div class="row">
+          <label>Email <select id="iEmail"></select></label>
+          <label>Name <select id="iName"></select></label>
+          <label>Last name <select id="iLast"></select></label>
+          <label>Language <select id="iLang"></select></label>
+          <label>If no language <select id="iLangDefault"><option value="en">English</option><option value="ar">Arabic</option></select></label>
+        </div>
+        <table id="iPreview"></table>
+        <h2>3 · Where should they go?</h2>
+        <div class="row">
+          <label>Add to list <select id="iList"><option value="">No list</option></select></label>
+          <span class="muted">or</span>
+          <input id="iNewList" placeholder="Create a new list, e.g. SendFox import" size="30">
+        </div>
+        <div class="row"><label>Source label <input id="iSource" value="sendfox" size="16" maxlength="64"></label><span class="muted">saved on each new subscriber so you can tell where they came from</span></div>
+        <h2>4 · Check, then import</h2>
+        <div class="row"><button class="b ghost" id="iCheck">Check file (changes nothing)</button></div>
+        <table class="summary hide" id="iSummary"></table>
+        <div id="iGo" class="hide">
+          <label class="row"><input type="checkbox" id="iConsent"> These people agreed to receive Wonder Cabinet's newsletter.</label>
+          <button class="b" id="iRun" disabled>Import</button>
+          <span id="iProgress" class="muted"></span>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+(() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = (n) => Number(n || 0).toLocaleString("en-GB");
+  let token = sessionStorage.getItem("wcNewsToken") || "";
+
+  function toast(msg) { const t = $("#toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => (t.style.display = "none"), 3500); }
+
+  async function api(op, args = {}) {
+    const res = await fetch("/api/news?a=admin", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ op, ...args }),
+    });
+    if (res.status === 401) { logout("That token didn't work."); throw new Error("Unauthorized"); }
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) { toast(out.error || `Error ${res.status}`); throw new Error(out.error || res.status); }
+    return out;
+  }
+
+  // ── login ──
+  function logout(msg) { sessionStorage.removeItem("wcNewsToken"); token = ""; $("#app").classList.add("hide"); $("#login").classList.remove("hide"); $("#loginErr").textContent = msg || ""; }
+  $("#logout").onclick = () => logout();
+  $("#loginForm").onsubmit = async (e) => {
+    e.preventDefault(); token = $("#tokenIn").value.trim();
+    try { await api("stats"); sessionStorage.setItem("wcNewsToken", token); start(); } catch {}
+  };
+  async function start() { $("#login").classList.add("hide"); $("#app").classList.remove("hide"); await refreshLists(); show("overview"); }
+
+  // ── tabs ──
+  $$("nav button[data-tab]").forEach((b) => (b.onclick = () => show(b.dataset.tab)));
+  function show(tab) {
+    $$("nav button[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+    $$("[data-pane]").forEach((p) => p.classList.toggle("hide", p.dataset.pane !== tab));
+    if (tab === "overview") loadOverview();
+    if (tab === "subscribers") loadSubs();
+    if (tab === "lists") renderLists();
+  }
+
+  // ── lists (shared) ──
+  let lists = [];
+  async function refreshLists() {
+    lists = await api("lists");
+    const opts = lists.map((l) => `<option value="${l.id}">${esc(l.name)} (${fmt(l.active)})</option>`).join("");
+    $("#sList").innerHTML = `<option value="">All lists</option>${opts}`;
+    $("#bulkList").innerHTML = `<option value="">Choose a list…</option>${opts}`;
+    $("#iList").innerHTML = `<option value="">No list</option>${opts}`;
+  }
+
+  async function loadOverview() {
+    const s = await api("stats");
+    const cards = [["active", "Active"], ["unsubscribed", "Unsubscribed"], ["bounced", "Bounced"], ["complained", "Spam complaints"], ["total", "All addresses"], ["lists", "Lists"]];
+    $("#statCards").innerHTML = cards.map(([k, l]) => `<div class="card"><div class="n">${fmt(s[k])}</div><div class="l">${l}</div></div>`).join("");
+    await refreshLists();
+    $("#overviewLists").innerHTML = lists.length
+      ? `<table><thead><tr><th>List</th><th>Active</th><th>Total</th></tr></thead><tbody>${lists.map((l) => `<tr><td><a href="#" data-open-list="${l.id}">${esc(l.name)}</a></td><td>${fmt(l.active)}</td><td>${fmt(l.members)}</td></tr>`).join("")}</tbody></table>`
+      : `<p class="muted">No lists yet. Everyone who signs up on the website is a subscriber even without a list.</p>`;
+  }
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("[data-open-list]"); if (!a) return;
+    e.preventDefault(); $("#sList").value = a.dataset.openList; page = 0; show("subscribers");
+  });
+
+  function renderLists() {
+    $("#listRows").innerHTML = lists.map((l) => `<tr>
+      <td><a href="#" data-open-list="${l.id}">${esc(l.name)}</a></td><td class="muted">${esc(l.description || "")}</td>
+      <td>${fmt(l.active)}</td><td>${fmt(l.members)}</td>
+      <td style="white-space:nowrap"><button class="b ghost" data-rename="${l.id}">Rename</button> <button class="b ghost" data-del="${l.id}">Delete</button></td></tr>`).join("")
+      || `<tr><td colspan="5" class="muted">No lists yet.</td></tr>`;
+  }
+  $("#listForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const r = await api("list_save", { name: $("#lName").value, description: $("#lDesc").value });
+    if (r.result === "exists") return toast("A list with that name already exists.");
+    $("#lName").value = $("#lDesc").value = ""; await refreshLists(); renderLists(); toast("List created.");
+  };
+  $("#listRows").onclick = async (e) => {
+    const ren = e.target.closest("[data-rename]"), del = e.target.closest("[data-del]");
+    if (ren) {
+      const l = lists.find((x) => x.id === ren.dataset.rename);
+      const name = prompt("New name", l.name); if (!name) return;
+      const r = await api("list_save", { id: l.id, name, description: l.description });
+      if (r.result === "exists") return toast("A list with that name already exists.");
+      await refreshLists(); renderLists();
+    }
+    if (del) {
+      const l = lists.find((x) => x.id === del.dataset.del);
+      if (!confirm(`Delete the list "${l.name}"? The ${fmt(l.members)} people on it stay subscribed; only the list goes.`)) return;
+      await api("list_delete", { id: l.id }); await refreshLists(); renderLists(); toast("List deleted.");
+    }
+  };
+
+  // ── subscribers ──
+  let page = 0, total = 0; const PAGE = 50; let selected = new Set(), rows = [];
+  const filters = () => ({ q: $("#sq").value, status: $("#sStatus").value, list: $("#sList").value });
+  async function loadSubs() {
+    const r = await api("subscribers", { ...filters(), limit: PAGE, offset: page * PAGE });
+    rows = r.rows; total = r.total; selected.clear(); updateSel();
+    $("#subRows").innerHTML = rows.map((s) => `<tr>
+      <td><input type="checkbox" data-id="${s.id}" aria-label="Select ${esc(s.email)}"></td>
+      <td>${esc(s.email)}</td><td>${esc(s.name || "")}</td><td>${s.lang}</td>
+      <td><span class="pill st-${s.status}" title="${esc(s.bounce_reason || "")}">${s.status}</span></td>
+      <td>${s.lists.map((n) => `<span class="pill">${esc(n)}</span>`).join("")}</td>
+      <td class="muted">${esc(s.source || "")}</td><td class="muted">${new Date(s.created_at).toLocaleDateString("en-GB")}</td></tr>`).join("")
+      || `<tr><td colspan="8" class="muted">Nobody matches.</td></tr>`;
+    $("#pageInfo").textContent = total ? `${fmt(page * PAGE + 1)}–${fmt(Math.min(total, (page + 1) * PAGE))} of ${fmt(total)}` : "0";
+    $("#prev").disabled = page === 0; $("#next").disabled = (page + 1) * PAGE >= total; $("#selAll").checked = false;
+  }
+  let qTimer; $("#sq").oninput = () => { clearTimeout(qTimer); qTimer = setTimeout(() => { page = 0; loadSubs(); }, 300); };
+  $("#sStatus").onchange = $("#sList").onchange = () => { page = 0; loadSubs(); };
+  $("#prev").onclick = () => { page--; loadSubs(); }; $("#next").onclick = () => { page++; loadSubs(); };
+  function updateSel() { $("#selCount").textContent = `${selected.size} selected`; }
+  $("#subRows").onchange = (e) => { const c = e.target.closest("[data-id]"); if (!c) return; c.checked ? selected.add(c.dataset.id) : selected.delete(c.dataset.id); updateSel(); };
+  $("#selAll").onchange = (e) => { $$("#subRows [data-id]").forEach((c) => { c.checked = e.target.checked; e.target.checked ? selected.add(c.dataset.id) : selected.delete(c.dataset.id); }); updateSel(); };
+  $$("[data-bulk]").forEach((b) => (b.onclick = async () => {
+    const ids = [...selected]; if (!ids.length) return toast("Select people first.");
+    const act = b.dataset.bulk;
+    if (act === "add" || act === "remove") {
+      const list = $("#bulkList").value; if (!list) return toast("Choose a list first.");
+      const n = await api("members", { list, ids, add: act === "add" });
+      toast(`${fmt(n)} ${act === "add" ? "added to" : "removed from"} the list.`);
+      await refreshLists();
+    } else {
+      if (act === "unsubscribed" && !confirm(`Unsubscribe ${ids.length} people? They won't get any more newsletters.`)) return;
+      if (act === "active" && !confirm(`Re-activate ${ids.length} people? Only do this if they asked to be back on the list.`)) return;
+      const n = await api("set_status", { ids, status: act });
+      toast(`${fmt(n)} updated.`);
+    }
+    loadSubs();
+  }));
+  $("#sExport").onclick = async () => {
+    const all = []; let off = 0;
+    for (;;) { const r = await api("subscribers", { ...filters(), limit: 5000, offset: off }); all.push(...r.rows); off += 5000; if (off >= r.total) break; }
+    const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const csv = ["email,name,lang,status,lists,source,joined", ...all.map((s) => [s.email, s.name, s.lang, s.status, s.lists.join("; "), s.source, s.created_at].map(q).join(","))].join("\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    a.download = `wondercabinet-subscribers-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+  };
+
+  // ── import ──
+  function parseCSV(text) {
+    const out = []; let row = [], f = "", q = false;
+    text = text.replace(/^﻿/, "");
+    const sep = (text.split("\n")[0].match(/;/g) || []).length > (text.split("\n")[0].match(/,/g) || []).length ? ";" : ",";
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+      else if (c === '"') q = true;
+      else if (c === sep) { row.push(f); f = ""; }
+      else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(f); f = ""; if (row.some((x) => x.trim())) out.push(row); row = []; }
+      else f += c;
+    }
+    row.push(f); if (row.some((x) => x.trim())) out.push(row);
+    return out;
+  }
+  let csv = null;
+  $("#iFile").onchange = async (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    const rowsAll = parseCSV(await file.text());
+    if (rowsAll.length < 2) return toast("That file looks empty.");
+    csv = { head: rowsAll[0].map((h) => h.trim()), rows: rowsAll.slice(1) };
+    $("#iFileInfo").textContent = `${fmt(csv.rows.length)} rows, ${csv.head.length} columns`;
+    const opt = (pick) => `<option value="-1">—</option>` + csv.head.map((h, i) => `<option value="${i}" ${pick(h) ? "selected" : ""}>${esc(h)}</option>`).join("");
+    const low = (h) => h.toLowerCase().replace(/[^a-z]/g, "");
+    $("#iEmail").innerHTML = opt((h) => /email/.test(low(h)));
+    $("#iName").innerHTML = opt((h) => ["name", "firstname", "fullname", "first"].includes(low(h)));
+    $("#iLast").innerHTML = opt((h) => ["lastname", "last", "surname"].includes(low(h)));
+    $("#iLang").innerHTML = opt((h) => ["lang", "language"].includes(low(h)));
+    $("#iPreview").innerHTML = `<thead><tr>${csv.head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${csv.rows.slice(0, 3).map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+    $("#iMap").classList.remove("hide"); $("#iSummary").classList.add("hide"); $("#iGo").classList.add("hide");
+  };
+  function importRows() {
+    const ei = +$("#iEmail").value, ni = +$("#iName").value, li = +$("#iLast").value, gi = +$("#iLang").value, d = $("#iLangDefault").value;
+    return csv.rows.map((r) => ({
+      email: (r[ei] || "").trim(),
+      name: [ni >= 0 ? r[ni] : "", li >= 0 ? r[li] : ""].map((x) => (x || "").trim()).filter(Boolean).join(" "),
+      lang: gi >= 0 && (r[gi] || "").trim() ? r[gi].trim() : d,
+    }));
+  }
+  async function runImport(dry, list) {
+    const all = importRows(), sum = { new: 0, existing: 0, blocked: 0, invalid: 0, duplicates: 0, added_to_list: 0 };
+    for (let i = 0; i < all.length; i += 1000) {
+      const r = await api("import", { rows: all.slice(i, i + 1000), list, source: $("#iSource").value, dry });
+      for (const k in sum) sum[k] += r[k] || 0;
+      if (!dry) $("#iProgress").textContent = `${fmt(Math.min(i + 1000, all.length))} of ${fmt(all.length)}…`;
+    }
+    return sum;
+  }
+  $("#iCheck").onclick = async () => {
+    if (+$("#iEmail").value < 0) return toast("Choose the email column.");
+    $("#iCheck").disabled = true;
+    try {
+      const s = await runImport(true, null);
+      // duplicates inside one 1000-row chunk are counted; across chunks they show as "existing" on the real run
+      $("#iSummary").innerHTML = `
+        <tr><td>New subscribers to add</td><td><b>${fmt(s.new)}</b></td></tr>
+        <tr><td>Already on file (kept as they are)</td><td>${fmt(s.existing)}</td></tr>
+        <tr><td>Blocked: bounced or spam complaint (skipped)</td><td>${fmt(s.blocked)}</td></tr>
+        <tr><td>Not a valid email (skipped)</td><td>${fmt(s.invalid)}</td></tr>
+        <tr><td>Repeated in the file (counted once)</td><td>${fmt(s.duplicates)}</td></tr>`;
+      $("#iSummary").classList.remove("hide"); $("#iGo").classList.remove("hide");
+      $("#iRun").textContent = `Import ${fmt(s.new)} new subscribers`;
+    } finally { $("#iCheck").disabled = false; }
+  };
+  $("#iConsent").onchange = (e) => ($("#iRun").disabled = !e.target.checked);
+  $("#iRun").onclick = async () => {
+    $("#iRun").disabled = true;
+    try {
+      let list = $("#iList").value || null;
+      const newName = $("#iNewList").value.trim();
+      if (newName) {
+        const r = await api("list_save", { name: newName });
+        if (r.result === "exists") { list = (lists.find((l) => l.name.toLowerCase() === newName.toLowerCase()) || {}).id || list; }
+        else list = r.id;
+      }
+      const s = await runImport(false, list);
+      $("#iProgress").textContent = `Done: ${fmt(s.new)} new subscribers` + (list ? `, ${fmt(s.added_to_list)} on the list.` : ".");
+      toast("Import finished. No emails were sent.");
+      $("#iConsent").checked = false; await refreshLists();
+    } catch { $("#iRun").disabled = false; }
+  };
+
+  if (token) start().catch(() => {});
+})();
+</script>
+</body>
+</html>
