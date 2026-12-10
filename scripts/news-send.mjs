@@ -3,7 +3,7 @@
 // provider keys stay in Vercel; this script only needs the admin token.
 //
 //   export NEWS_ADMIN_TOKEN=…            (same value as in Vercel)
-//   export NEWS_API=https://wondercabinet.space   (optional, this is the default)
+//   export NEWS_API=https://www.wondercabinet.space   (optional, this is the default)
 //
 //   node scripts/news-send.mjs status  <issue-id>
 //   node scripts/news-send.mjs preview <issue-id> [en|ar]        → writes news-preview-<lang>.html
@@ -14,7 +14,7 @@
 import { writeFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 
-const API = (process.env.NEWS_API || "https://wondercabinet.space").replace(/\/+$/, "");
+const API = (process.env.NEWS_API || "https://www.wondercabinet.space").replace(/\/+$/, "");
 const TOKEN = process.env.NEWS_ADMIN_TOKEN;
 const [cmd, issue, a3, a4] = process.argv.slice(2);
 

@@ -15,6 +15,8 @@
 //   POST /api/news?a=send          admin only (Authorization: Bearer NEWS_ADMIN_TOKEN):
 //        preview / test-send / send an issue. See sendIssue() below and
 //        scripts/news-send.mjs, which is the way to call it.
+//   POST /api/news?a=admin         admin only: lists, subscribers, import (lib/news-admin.mjs),
+//        used by the /news-admin page. Never sends email.
 //   POST /api/news?a=ses           Amazon SNS → SES bounces and complaints
 //        (signature-checked; only NEWS_SNS_TOPIC_ARN). Hard bounces and spam
 //        complaints take the subscriber off the list. See lib/news-sns.mjs.
@@ -28,6 +30,7 @@ import { rpc, insert, select } from "../lib/news-db.mjs";
 import { sendMail, sendMany, mailProvider } from "../lib/news-mail.mjs";
 import { welcomeEmail, issueEmail, page } from "../lib/news-templates.mjs";
 import { verifySns, confirmSubscription, sesFeedback } from "../lib/news-sns.mjs";
+import { adminOp } from "../lib/news-admin.mjs";
 
 export const config = { maxDuration: 60 };
 
@@ -170,7 +173,7 @@ async function sendIssue(req, res) {
   }
 
   if (mode === "status") {
-    const [audience, progress] = await Promise.all([rpc("audience_count"), rpc("issue_progress", { p_issue_id: id })]);
+    const [audience, progress] = await Promise.all([rpc("issue_audience", { p_issue_id: id }), rpc("issue_progress", { p_issue_id: id })]);
     return res.status(200).json({ issue: { id, title: issue.title, status: issue.status, sent_at: issue.sent_at }, provider: mailProvider(), audience, progress });
   }
 
@@ -271,6 +274,18 @@ export default async function handler(req, res) {
   if (action === "ses") {
     if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
     return sesWebhook(req, res);
+  }
+
+  if (action === "admin") {
+    if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
+    if (!isAdmin(req)) return res.status(401).json({ error: "Unauthorized" });
+    try {
+      const r = await adminOp(parseBody(req));
+      return res.status(r.status).json(r.json);
+    } catch (err) {
+      console.error("[news] admin failed", err);
+      return res.status(500).json({ error: String(err.message || err).slice(0, 300) });
+    }
   }
 
   if (action === "send") {

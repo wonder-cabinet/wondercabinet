@@ -12,6 +12,7 @@ Migrations, applied in order (already applied to the live project):
 4. `004_single_opt_in.sql` — single opt-in: sign-up is active at once + welcome email ("Didn't sign up? Unsubscribe here")
 5. `005_issue_sending.sql` — sending issues: `queue_issue`, `claim_sends`, `finish_sends`, `issue_progress`, `requeue_failed`, `audience_count`
 6. `006_bounces.sql` — `record_feedback`: SES hard bounces / spam complaints take the subscriber off the list
+7. `007_lists_admin.sql` — lists (`lists`, `list_members`), subscriber `name`, `issues.list_id`, and the `admin_*` functions behind the admin page
 
 Functions (called from `api/news.mjs` via `lib/news-db.mjs`):
 
@@ -47,6 +48,18 @@ Exposed schemas (done 8 Dec 2026).
 | `NEWS_SNS_TOPIC_ARN` | the SNS topic SES feedback comes from; the webhook rejects every other topic |
 | `NEWS_SEND_RATE` | emails per second (default 10). Keep at or below the SES "maximum send rate" |
 
+## Admin page
+
+`https://www.wondercabinet.space/news-admin` (not linked anywhere, `noindex`). Log in with `NEWS_ADMIN_TOKEN`;
+the token stays in that browser tab only. Calls `POST /api/news?a=admin` (`lib/news-admin.mjs`). Nothing on it sends email.
+
+- **Overview**: counts per status, lists.
+- **Subscribers**: search, filter by status / list, add to or remove from a list, unsubscribe, re-activate
+  (never for bounced / complained), download CSV.
+- **Lists**: create, rename, delete (deleting a list keeps its people subscribed).
+- **Import**: CSV (comma or semicolon). Match columns, check first (changes nothing), then import with a consent tick.
+  New addresses become active with no welcome email; anyone who unsubscribed, bounced or complained is never re-subscribed.
+
 ## Sending an issue
 
 1. Write the issue as a row in `newsletter.issues` (subject, preheader, `body_en` / `body_ar`
@@ -62,21 +75,21 @@ Exposed schemas (done 8 Dec 2026).
 
 ## Amazon SES setup (chosen 9 Dec 2026)
 
-1. SES console, region **eu-central-1** → Identities → Create identity → Domain `wondercabinet.space`,
+1. SES console, region **eu-north-1** (Stockholm; the code follows `AWS_SES_REGION`) → Identities → Create identity → Domain `wondercabinet.space`,
    Easy DKIM (RSA 2048). Add the 3 DKIM CNAME records to DNS. Optionally set a custom MAIL FROM
    (`mail.wondercabinet.space`: one MX + one SPF TXT record) and a DMARC TXT record (`_dmarc`).
 2. Account dashboard → **Request production access** (mail type: Marketing). Until then SES only
    sends to verified addresses, 200 a day.
 3. IAM → user `wondercabinet-ses` with only `ses:SendEmail` + `ses:SendRawEmail` → access key.
-4. Vercel env: `NEWS_MAIL_PROVIDER=ses`, `AWS_SES_REGION=eu-central-1`, `AWS_SES_ACCESS_KEY_ID`,
+4. Vercel env: `NEWS_MAIL_PROVIDER=ses`, `AWS_SES_REGION=eu-north-1`, `AWS_SES_ACCESS_KEY_ID`,
    `AWS_SES_SECRET_ACCESS_KEY`, `NEWS_ADMIN_TOKEN`, `NEWS_SEND_RATE`. Switching the provider to `ses`
    also makes the welcome email real.
 5. Bounces and complaints (do this before the SendFox import):
-   - SNS (eu-central-1) → create a Standard topic `wondercabinet-ses-feedback`.
+   - SNS (eu-north-1) → create a Standard topic `wondercabinet-ses-feedback`.
    - SES → Configuration sets → create `wondercabinet-news` → Event destinations → add one:
      event types **Hard bounces** and **Complaints** (Bounces + Complaints), destination the SNS topic.
    - Vercel env: `AWS_SES_CONFIG_SET=wondercabinet-news`, `NEWS_SNS_TOPIC_ARN=<the topic ARN>`. Redeploy.
-   - SNS → the topic → Create subscription → HTTPS → `https://wondercabinet.space/api/news?a=ses`.
+   - SNS → the topic → Create subscription → HTTPS → `https://www.wondercabinet.space/api/news?a=ses` (www: the bare domain redirects, and SNS doesn't follow redirects).
      The webhook confirms it by itself; the subscription shows "Confirmed" within a few seconds.
    - Test: `node scripts/news-send.mjs test <issue-id> bounce@simulator.amazonses.com en` should log
      "SES bounce Permanent" in the Vercel function log (the simulator address isn't a subscriber, so nothing changes).
