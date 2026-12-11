@@ -125,10 +125,16 @@ function wpCard(ev, tone, lang){
   } else if (ev.note){ adm.en = 'Free<br>entry'; adm.ar = 'الدخول<br>مجاني'; }
   var lower =
     wpPostDrops() +
-    '<h4 class="wp-post__t wp-post__en-name' + (P.typed.en ? ' is-typed' : '') + '" lang="en">' + wpLines(P.name.en) + '</h4>' +
-    (P.type.en ? t('en-type' + (P.typed.en ? ' is-typed' : ''), 'en', wpLines(P.type.en)) : '') +
-    t('ar-name', 'ar', wpLines(P.name.ar)) +
-    (P.type.ar ? t('ar-type', 'ar', wpLines(P.type.ar)) : '') +
+    /* name + line under it share one box per language, so a long name pushes its line down
+       instead of printing over it */
+    '<div class="wp-post__head wp-post__en-head">' +
+      '<h4 class="wp-post__t wp-post__en-name' + (P.typed.en ? ' is-typed' : '') + '" lang="en">' + wpLines(P.name.en) + '</h4>' +
+      (P.type.en ? t('en-type' + (P.typed.en ? ' is-typed' : ''), 'en', wpLines(P.type.en)) : '') +
+    '</div>' +
+    '<div class="wp-post__head wp-post__ar-head">' +
+      t('ar-name', 'ar', wpLines(P.name.ar)) +
+      (P.type.ar ? t('ar-type', 'ar', wpLines(P.type.ar)) : '') +
+    '</div>' +
     '<p class="wp-post__t wp-post__ar-date" lang="ar"><time datetime="' + wpEsc(ev.startDateTime) + '">' + wpDate(ev, 'ar') + (time.ar ? '<br>' + time.ar : '') + '</time></p>' +
     '<p class="wp-post__t wp-post__en-date" lang="en"><time datetime="' + wpEsc(ev.startDateTime) + '">' + wpDate(ev, 'en') + (time.en ? '<br>' + time.en : '') + '</time></p>' +
     (adm.ar ? t('ar-adm', 'ar', adm.ar) : '') + (adm.en ? t('en-adm', 'en', adm.en) : '');
@@ -225,9 +231,24 @@ function wpRender(lang){
   return true;
 }
 
+/* very long names: when a name + type block runs down into the date row, move the
+   date and entry rows (and the field's bottom edge) down by the overlap, in cqw so it scales */
+function wpPostFit(root){
+  root.querySelectorAll('.wp-post__lower').forEach(function(low){
+    low.style.removeProperty('--wp-push');
+    var w = low.clientWidth, top = low.getBoundingClientRect().top, heads = 0, rows = Infinity;
+    if (!w) return;
+    low.querySelectorAll('.wp-post__head').forEach(function(h){ heads = Math.max(heads, h.getBoundingClientRect().bottom - top); });
+    low.querySelectorAll('.wp-post__ar-date, .wp-post__en-date').forEach(function(d){ rows = Math.min(rows, d.getBoundingClientRect().top - top); });
+    var over = heads + w * .01 - rows;
+    if (over > 0) low.style.setProperty('--wp-push', (over / w * 100).toFixed(2) + 'cqw');
+  });
+}
+
 /* keep the rain off the words: hide any drop that touches a text block (longer
    titles and time ranges run past the printed template's free spots) */
 function wpPostClear(root){
+  wpPostFit(root);
   root.querySelectorAll('.wp-post__lower').forEach(function(low){
     var boxes = [];
     low.querySelectorAll('.wp-post__t').forEach(function(t){
