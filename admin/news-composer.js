@@ -221,7 +221,7 @@ function buildShell() {
       <div class="pv-bar">
         <div class="seg" id="cmDev"><button data-d="desktop">Desktop</button><button data-d="mobile">Mobile</button><button data-d="text">Plain text</button></div>
         <span class="grow"></span>
-        <span class="muted" style="font-size:12px">Live preview · exactly what's sent</span>
+        <label class="muted" style="font-size:13px">Languages <select id="cmLangs" style="padding:4px 6px;font-size:13px"><option value="own">Each person gets their language</option><option value="both">Both languages in one email</option></select></label>
       </div>
       <div id="pvNote"></div>
       <div class="pv-stage"><div class="pv-mail" id="pvMail">
@@ -239,6 +239,7 @@ function buildShell() {
   $("#cmDev").onclick = (e) => { const b = e.target.closest("[data-d]"); if (b) { device = b.dataset.d; renderPreview(true); } };
   $("#cmFlip").onclick = () => { const b = $("#cmBody"); b.classList.toggle("show-preview"); $("#cmFlip").textContent = b.classList.contains("show-preview") ? "Edit" : "Preview"; };
   $("#cmTest").onclick = testModal;
+  $("#cmLangs").onchange = (e) => setLangs(e.target.value);
   $("#cmSend").onclick = sendModal;
 }
 
@@ -729,8 +730,12 @@ function renderSettings(ed) {
   const w = h(`<div>
     <div class="cm-field"><label>Send to</label><select id="stList"><option value="">Everyone who is subscribed</option>${lists.map((l) => `<option value="${l.id}">${esc(l.name)} (${fmt(l.active)} active)</option>`).join("")}</select>
       <div class="hint">Unsubscribed, bounced and spam-complaint addresses are always left out.</div></div>
+    <h2>Languages</h2>
+    <label class="row" style="margin-bottom:6px"><input type="radio" name="stLangs" value="own"> Each person gets the email in their own language</label>
+    <label class="row" style="margin-bottom:6px"><input type="radio" name="stLangs" value="both"> Everyone gets one email with both languages</label>
+    <div class="row" id="stOrderRow" style="margin-left:24px"><label>Show first <select id="stOrder"><option value="en">English, then Arabic</option><option value="ar">Arabic, then English</option></select></label></div>
+    <p class="muted" style="font-size:14px" id="stLangNote"></p>
     <h2>Arabic version</h2>
-    <p class="muted" style="font-size:14px">Each subscriber gets the email in their language. If the Arabic version has no subject or no content, Arabic subscribers get the English one.</p>
     <div class="row"><button class="b ghost" id="stCopy">Replace Arabic with the English layout</button><button class="b ghost" id="stClear">Remove the Arabic version</button></div>
     <h2>Details</h2>
     <table class="summary"><tr><td>Status</td><td><span class="pill st-${issue.status}">${issue.status}</span></td></tr>
@@ -738,12 +743,34 @@ function renderSettings(ed) {
     <tr><td>Email id</td><td><code style="font-size:12px">${issue.id}</code></td></tr></table>
   </div>`);
   const ls = $("#stList", w); ls.value = issue.list_id || ""; ls.disabled = ro;
+  const dz = design();
+  $$('[name="stLangs"]', w).forEach((r) => { r.checked = r.value === dz.langs; r.disabled = ro; r.onchange = () => setLangs(r.value); });
+  $("#stOrder", w).value = dz.order; $("#stOrder", w).disabled = ro;
+  $("#stOrder", w).onchange = (e) => setLangs("both", e.target.value);
+  $("#stOrderRow", w).classList.toggle("hide", dz.langs !== "both");
+  $("#stLangNote", w).textContent = dz.langs === "both"
+    ? "Write the English and Arabic versions separately (switch with English / العربية at the top). Everyone gets both, one after the other, with both subject lines joined by “·”."
+    : "If the Arabic version has no subject or no content, Arabic subscribers get the English one.";
   ls.onchange = () => { issue.list_id = ls.value || null; changed(false); };
   $("#stCopy", w).disabled = $("#stClear", w).disabled = ro;
   $("#stCopy", w).onclick = () => { if (!confirm("Replace the whole Arabic version with a copy of the English one?")) return; snapshot(); issue.body_ar = clone(issue.body_en); changed(); lang = "ar"; tab = "content"; renderAll(); };
   $("#stClear", w).onclick = () => { if (!confirm("Remove the Arabic version? Arabic subscribers will get the English email.")) return; snapshot(); issue.body_ar = []; issue.subject_ar = ""; issue.preheader_ar = ""; changed(); renderAll(); };
   ed.append(w);
 }
+
+// "own": each subscriber gets their language; "both": one email with both, stacked
+function setLangs(v, order) {
+  if (readOnly()) return;
+  snapshot();
+  setDesign(order ? { langs: v, order } : { langs: v });
+  if (v === "both" && !hasArContent()) {
+    issue.body_ar = clone(issue.body_en);
+    toast("Arabic started from the English layout. Switch to العربية to translate it.");
+  }
+  changed(); renderAll();
+}
+const bilingual = () => design().langs === "both";
+const hasArContent = () => (issue.body_ar || []).some((b) => b.type !== "style");
 
 // ── preview ─────────────────────────────────────────────────────────────
 let pvTimer = null;
@@ -755,8 +782,11 @@ function renderPreview(now) {
   const mail = issueEmail({ issue, lang, unsubUrl: "#unsubscribe" });
   $("#pvSubj").textContent = mail.subject;
   $("#pvPre").textContent = mail.preheader || mail.text.replace(/\s+/g, " ").slice(0, 120);
-  $("#pvSubj").dir = $("#pvPre").dir = mail.lang === "ar" ? "rtl" : "ltr";
-  $("#pvNote").innerHTML = lang === "ar" && mail.lang !== "ar"
+  $("#pvSubj").dir = $("#pvPre").dir = mail.lang === "ar" ? "rtl" : mail.lang === "both" ? "auto" : "ltr";
+  $("#cmLangs").value = design().langs; $("#cmLangs").disabled = readOnly();
+  $("#pvNote").innerHTML = bilingual()
+    ? `<div class="pv-note">${hasArContent() ? "Everyone gets this one email with both languages." : "The Arabic version is empty, so this goes out in English only. Switch to العربية to write it."}</div>`
+    : lang === "ar" && mail.lang !== "ar"
     ? `<div class="pv-note">No Arabic ${issue.subject_ar ? "content" : "subject"} yet: Arabic subscribers get this English email.</div>` : "";
   const box = $("#pvMail");
   box.classList.toggle("mobile", device === "mobile");
@@ -831,7 +861,10 @@ function problems() {
     if (b.type === "image" && !b.src) out.push(`An image in the ${l === "ar" ? "Arabic" : "English"} version has no picture yet.`);
     if (b.type === "image" && b.src && !b.alt) out.push(`An image in the ${l === "ar" ? "Arabic" : "English"} version has no description (alt text).`);
   }
-  if ((issue.body_ar || []).some((b) => b.type !== "style") && !issue.subject_ar) out.push("The Arabic version has content but no subject, so Arabic subscribers will get English.");
+  if (bilingual()) {
+    if (!hasArContent()) out.push("“Both languages” is on but the Arabic version is empty, so everyone gets English only.");
+    else if (!issue.subject_ar) out.push("The Arabic subject line is empty, so the subject will be English only.");
+  } else if (hasArContent() && !issue.subject_ar) out.push("The Arabic version has content but no subject, so Arabic subscribers will get English.");
   return out;
 }
 
@@ -840,10 +873,10 @@ function testModal() {
   const m = modal(`<h2>Send a test</h2>
     <p class="muted">Sends this email only to the addresses below (up to 5), with “[TEST]” in the subject. Subscribers get nothing.</p>
     <label>Send to</label><input type="text" id="tTo" placeholder="you@example.com, colleague@example.com" value="${esc(localStorage.getItem("wcNewsTestTo") || "")}">
-    <label>Version</label><select id="tLang"><option value="en">English</option><option value="ar" ${!hasAr ? "disabled" : ""}>Arabic${!hasAr ? " (not ready)" : ""}</option><option value="both" ${!hasAr ? "disabled" : ""}>Both</option></select>
+    ${bilingual() ? `<input type="hidden" id="tLang" value="en"><p class="muted">Sends the one email with both languages.</p>` : `<label>Version</label><select id="tLang"><option value="en">English</option><option value="ar" ${!hasAr ? "disabled" : ""}>Arabic${!hasAr ? " (not ready)" : ""}</option><option value="both" ${!hasAr ? "disabled" : ""}>Both (two separate emails)</option></select>`}
     <p id="tOut"></p>
     <div class="btns"><button class="b ghost" data-close>Close</button><button class="b" id="tGo">Send test</button></div>`);
-  if (lang === "ar" && hasAr) $("#tLang", m).value = "ar";
+  if (lang === "ar" && hasAr && !bilingual()) $("#tLang", m).value = "ar";
   $("#tGo", m).onclick = async () => {
     const to = $("#tTo", m).value.split(/[\s,;]+/).filter(Boolean);
     if (!to.length) return ($("#tOut", m).textContent = "Add at least one address.");
@@ -876,7 +909,7 @@ async function sendModal() {
     <table class="summary">
       <tr><td>Subject</td><td><b>${esc(issue.subject_en || "")}</b>${hasAr ? `<br><span dir="rtl">${esc(issue.subject_ar)}</span>` : ""}</td></tr>
       <tr><td>To</td><td>${list ? `The list <b>${esc(list)}</b>` : "<b>Everyone</b> who is subscribed"}</td></tr>
-      <tr><td>People</td><td><b>${fmt(total)}</b> (${fmt(a.en)} English, ${fmt(a.ar)} Arabic${!hasAr && a.ar ? " — they'll get English" : ""})</td></tr>
+      <tr><td>People</td><td><b>${fmt(total)}</b> ${bilingual() && hasArContent() ? "— everyone gets one email with English and Arabic" : `(${fmt(a.en)} English, ${fmt(a.ar)} Arabic${!hasAr && a.ar ? " — they'll get English" : ""})`}</td></tr>
       ${st.progress && st.progress.counts && Object.keys(st.progress.counts).length ? `<tr><td>So far</td><td>${Object.entries(st.progress.counts).map(([k, v]) => `${fmt(v)} ${k}`).join(" · ")}</td></tr>` : ""}
     </table>
     ${issues.length ? `<div class="cm-banner warn" style="margin-top:12px">${issues.map(esc).join("<br>")}</div>` : ""}
