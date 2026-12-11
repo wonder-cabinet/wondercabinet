@@ -938,6 +938,7 @@ async function sendModal() {
       <tr><td>People</td><td><b>${fmt(total)}</b> ${bilingual() && hasArContent() ? "— everyone gets one email with English and Arabic" : `(${fmt(a.en)} English, ${fmt(a.ar)} Arabic${!hasAr && a.ar ? " — they'll get English" : ""})`}</td></tr>
       ${st.progress && st.progress.counts && Object.keys(st.progress.counts).length ? `<tr><td>So far</td><td>${Object.entries(st.progress.counts).map(([k, v]) => `${fmt(v)} ${k}`).join(" · ")}</td></tr>` : ""}
     </table>
+    <div id="sUnknown"></div>
     ${issues.length ? `<div class="cm-banner warn" style="margin-top:12px">${issues.map(esc).join("<br>")}</div>` : ""}
     ${st.provider === "log" ? `<div class="cm-banner warn">The mail provider is “log”: sending is switched off. Set NEWS_MAIL_PROVIDER to ses in Vercel first.</div>` : ""}
     <p>This can't be undone. Send a test to yourself first if you haven't.</p>
@@ -946,28 +947,59 @@ async function sendModal() {
     <div class="bar hide" id="sBar"><i></i></div><p id="sOut"></p>
     <div class="btns"><button class="b ghost" data-close>Cancel</button><button class="b" id="sGo" disabled>Send to ${fmt(total)} people</button></div>`;
   const go = $("#sGo", m);
+  // rows whose result is unknown (a send that was cut off): the admin decides
+  const showUnknown = (progress) => {
+    const n = Number((progress && progress.unknown) || 0);
+    const box = $("#sUnknown", m);
+    if (!n) { box.innerHTML = ""; return; }
+    box.innerHTML = `<div class="cm-banner warn" style="margin-top:12px">
+      <b>${fmt(n)} ${n === 1 ? "person" : "people"}: not sure if it was delivered.</b> An earlier send was cut off before their result was saved, so it may or may not have reached them. They won't be emailed again unless you choose to.
+      <div class="row" style="margin-top:10px"><button class="b ghost" data-resolve="mark_sent">Count them as sent (send nothing)</button><button class="b ghost" data-resolve="resend">Send to them again (some may get it twice)</button></div></div>`;
+    box.onclick = async (e) => {
+      const b = e.target.closest("[data-resolve]"); if (!b) return;
+      if (b.dataset.resolve === "resend" && !confirm(`Send to these ${n} people again? Anyone who already got it will get it a second time.`)) return;
+      b.disabled = true;
+      try {
+        const r = await sendApi({ issue: issue.id, mode: "resolve", confirm: issue.id, action: b.dataset.resolve });
+        toast(b.dataset.resolve === "resend" ? `${fmt(r.changed)} put back in the queue. Press Send to send them.` : `${fmt(r.changed)} counted as sent.`);
+        showUnknown(r.progress);
+        issue = { ...issue, ...(await admin("issue_get", { id: issue.id })) }; renderAll();
+      } catch (err) { toast(err.message); b.disabled = false; }
+    };
+  };
+  showUnknown(st.progress);
   $("#sConfirm", m).oninput = (e) => (go.disabled = e.target.value.replace(/[^\d]/g, "") !== String(total) || total === 0 || st.provider === "log");
   go.onclick = async () => {
     go.disabled = true; $("#sConfirm", m).disabled = true; m.querySelector("[data-close]").textContent = "Hide";
     const bar = $("#sBar", m); bar.classList.remove("hide");
     let sent = 0;
     try {
-      for (let round = 0; round < 500; round++) {
-        const r = await sendApi({ issue: issue.id, mode: "send", confirm: issue.id });
-        const p = r.progress || {};
+      let p = {};
+      for (let round = 0, errors = 0; round < 2000; round++) {
+        let r;
+        // a cut connection is safe to retry: rows already handed out are never taken again
+        try { r = await sendApi({ issue: issue.id, mode: "send", confirm: issue.id }); errors = 0; }
+        catch (err) {
+          if (++errors > 3 || (err.status && err.status < 500)) throw err;
+          $("#sOut", m).textContent = "Connection hiccup, carrying on…";
+          await new Promise((res) => setTimeout(res, 3000 * errors));
+          continue;
+        }
+        p = r.progress || {};
         const c = p.counts || {};
         sent = (c.sent || 0);
-        const done = total ? Math.min(100, Math.round(((c.sent || 0) + (c.failed || 0) + (c.skipped || 0)) / Math.max(total, 1) * 100)) : 100;
+        const done = total ? Math.min(100, Math.round(((c.sent || 0) + (c.failed || 0) + (c.skipped || 0) + (c.unknown || 0)) / Math.max(total, 1) * 100)) : 100;
         bar.firstElementChild.style.width = `${done}%`;
         $("#sOut", m).textContent = `${fmt(c.sent || 0)} sent${c.failed ? `, ${fmt(c.failed)} failed` : ""}${p.remaining ? `, ${fmt(p.remaining)} to go…` : "."}`;
         if (!p.remaining) break;
       }
       issue = { ...issue, ...(await admin("issue_get", { id: issue.id })) };
-      $("#sOut", m).textContent += " Done.";
+      showUnknown(p);
+      $("#sOut", m).textContent += p.unknown ? " Some results are unknown: see above." : " Done.";
       toast(`Sent to ${fmt(sent)} people.`);
       renderAll();
     } catch (e) {
-      $("#sOut", m).innerHTML = `<span class="warn">${esc(e.message)}. Nothing is lost: open Send again to continue where it stopped.</span>`;
+      $("#sOut", m).innerHTML = `<span class="warn">${esc(e.message)}. Sending stopped. Nobody will get it twice: open Send again to see where it stopped and continue.</span>`;
       try { issue = { ...issue, ...(await admin("issue_get", { id: issue.id })) }; renderAll(); } catch {}
     }
   };
