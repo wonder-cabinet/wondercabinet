@@ -6,6 +6,7 @@ import {schemaTypes} from './schemas'
 import {structure} from './structure'
 import {generateSocialAssetsAction} from './actions/generateSocialAssets'
 import {generateWeeklyDigestAction} from './actions/generateWeeklyDigest'
+import {DirectionInput} from './components/DirectionInput'
 
 export default defineConfig({
   name: 'wonder-cabinet',
@@ -24,6 +25,14 @@ export default defineConfig({
 
   schema: {
     types: schemaTypes,
+  },
+
+  form: {
+    components: {
+      // LTR / RTL switch on every text field; Arabic fields open right-to-left.
+      // See studio/components/DirectionInput.tsx.
+      input: DirectionInput,
+    },
   },
 
   document: {
