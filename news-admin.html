@@ -89,7 +89,24 @@
         <select id="sStatus"><option value="">Any status</option><option>active</option><option>unsubscribed</option><option>bounced</option><option>complained</option><option>pending</option></select>
         <select id="sList"><option value="">All lists</option></select>
         <button class="b ghost" id="sExport">Download CSV</button>
+        <button class="b" id="addOpen" aria-expanded="false" aria-controls="addPanel">+ Add people</button>
       </div>
+      <form id="addPanel" class="note hide" novalidate>
+        <h2 style="margin-top:0">Add people</h2>
+        <p class="muted" style="margin-top:0">One person per line. Write just the email, or <code>Name &lt;email&gt;</code>, or <code>email, Name</code>. They don't need to be on a list: everyone added here gets emails sent to all subscribers. Adding sends <b>no email</b>.</p>
+        <textarea id="addText" rows="5" style="width:100%;max-width:640px" placeholder="ana@example.com&#10;Lee Park &lt;lee@example.com&gt;&#10;sam@example.com, Sam Haddad" required></textarea>
+        <div class="row">
+          <label>Language <select id="addLang"><option value="en">English</option><option value="ar">Arabic</option></select></label>
+          <label>List <select id="addList"><option value="">No list</option></select></label>
+          <span class="muted" id="addCount"></span>
+        </div>
+        <label class="row"><input type="checkbox" id="addConsent"> These people agreed to receive Wonder Cabinet's newsletter.</label>
+        <div class="row">
+          <button class="b" id="addGo" disabled>Add</button>
+          <button type="button" class="b ghost" id="addCancel">Cancel</button>
+        </div>
+        <p id="addResult" class="muted" role="status"></p>
+      </form>
       <div class="row" id="bulk">
         <span id="selCount" class="muted">0 selected</span>
         <select id="bulkList"><option value="">Choose a list…</option></select>
@@ -208,6 +225,8 @@
     $("#sList").innerHTML = `<option value="">All lists</option>${opts}`;
     $("#bulkList").innerHTML = `<option value="">Choose a list…</option>${opts}`;
     $("#iList").innerHTML = `<option value="">No list</option>${opts}`;
+    const keep = $("#addList").value;
+    $("#addList").innerHTML = `<option value="">No list</option>${opts}`; $("#addList").value = keep;
   }
 
   async function loadOverview() {
@@ -298,6 +317,68 @@
     const csv = ["email,name,lang,status,lists,source,joined", ...all.map((s) => [s.email, s.name, s.lang, s.status, s.lists.join("; "), s.source, s.created_at].map(q).join(","))].join("\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     a.download = `wondercabinet-subscribers-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+  };
+
+  // ── add people manually ──
+  const EMAIL_RE = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]{2,}$/;
+  function parseAdd(text) {
+    const rows = [], bad = [], seen = new Set();
+    let dupes = 0;
+    for (const raw of text.split(/\n/)) {
+      const line = raw.trim(); if (!line) continue;
+      let email = "", name = "";
+      const angle = line.match(/^(.*?)<\s*([^>]+?)\s*>\s*$/);
+      if (angle) { name = angle[1]; email = angle[2]; }
+      else {
+        const parts = line.split(/[,;\t]/).map((x) => x.trim()).filter(Boolean);
+        const i = parts.findIndex((x) => x.includes("@"));
+        if (i < 0) { bad.push(line); continue; }
+        email = parts[i]; name = parts.filter((_, j) => j !== i).join(" ");
+        if (parts.length === 1) { const sp = line.split(/\s+/); const k = sp.findIndex((x) => x.includes("@")); email = sp[k]; name = sp.filter((_, j) => j !== k).join(" "); }
+      }
+      email = email.replace(/^mailto:/i, "").trim().toLowerCase();
+      name = name.trim().replace(/^["']|["']$/g, "").trim();
+      if (!EMAIL_RE.test(email)) { bad.push(line); continue; }
+      if (seen.has(email)) { dupes++; continue; }
+      seen.add(email); rows.push({ email, name, lang: $("#addLang").value });
+    }
+    return { rows, bad, dupes };
+  }
+  function addState() {
+    const { rows, bad } = parseAdd($("#addText").value);
+    $("#addCount").textContent = rows.length || bad.length
+      ? `${fmt(rows.length)} ${rows.length === 1 ? "person" : "people"}` + (bad.length ? ` · ${fmt(bad.length)} line${bad.length === 1 ? "" : "s"} without a valid email` : "")
+      : "";
+    $("#addGo").disabled = !rows.length || !$("#addConsent").checked;
+  }
+  function toggleAdd(open) {
+    $("#addPanel").classList.toggle("hide", !open);
+    $("#addOpen").setAttribute("aria-expanded", String(open));
+    if (open) { $("#addResult").textContent = ""; $("#addText").focus(); }
+  }
+  $("#addOpen").onclick = () => toggleAdd($("#addPanel").classList.contains("hide"));
+  $("#addCancel").onclick = () => toggleAdd(false);
+  $("#addText").oninput = $("#addConsent").onchange = $("#addLang").onchange = addState;
+  $("#addPanel").onsubmit = async (e) => {
+    e.preventDefault();
+    const { rows, bad, dupes } = parseAdd($("#addText").value);
+    if (!rows.length) return toast("Add at least one valid email.");
+    if (!$("#addConsent").checked) return toast("Tick the box to confirm these people agreed.");
+    $("#addGo").disabled = true;
+    try {
+      const list = $("#addList").value || null;
+      const r = await api("import", { rows, list, source: "manual", dry: false });
+      const parts = [`${fmt(r.new)} added`];
+      if (r.existing) parts.push(`${fmt(r.existing)} already on file (kept as they are, unsubscribed people stay unsubscribed)`);
+      if (r.blocked) parts.push(`${fmt(r.blocked)} skipped: bounced or marked as spam`);
+      if (r.invalid) parts.push(`${fmt(r.invalid)} not valid`);
+      if (bad.length) parts.push(`${fmt(bad.length)} line${bad.length === 1 ? "" : "s"} without a valid email: ${bad.slice(0, 5).map((x) => esc(x)).join(", ")}${bad.length > 5 ? "…" : ""}`);
+      if (dupes) parts.push(`${fmt(dupes)} repeated`);
+      $("#addResult").innerHTML = parts.join(" · ") + ". No emails were sent.";
+      toast(r.new ? `${fmt(r.new)} ${r.new === 1 ? "person" : "people"} added.` : "Nobody new to add.");
+      $("#addText").value = bad.join("\n"); $("#addConsent").checked = false; addState();
+      page = 0; await refreshLists(); loadSubs();
+    } catch { addState(); }
   };
 
   // ── import ──
