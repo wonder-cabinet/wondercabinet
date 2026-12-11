@@ -27,7 +27,7 @@
 
 import { timingSafeEqual } from "node:crypto";
 import { rpc, insert, select } from "../lib/news-db.mjs";
-import { sendMail, sendMany, mailProvider } from "../lib/news-mail.mjs";
+import { sendMail, sendMany, mailProvider, sendRate } from "../lib/news-mail.mjs";
 import { welcomeEmail, issueEmail, page } from "../lib/news-templates.mjs";
 import { verifySns, confirmSubscription, sesFeedback } from "../lib/news-sns.mjs";
 import { adminOp } from "../lib/news-admin.mjs";
@@ -141,8 +141,16 @@ async function unsubscribe(req, res, token) {
 //                  (first call only), then sends batches for ~45 s and returns
 //                  progress. Call again until progress.remaining is 0.
 //   mode "retry"   { confirm: <same uuid> } → puts failed rows back in the queue, then as "send"
-const SEND_BUDGET_MS = 45_000;
-const BATCH = 100;
+//   mode "resolve" { confirm: <same uuid>, action: "mark_sent"|"resend", ids?: [send ids] }
+//                  → decides what to do with 'unknown' rows (a send that was cut off
+//                  before its result was saved; see supabase/newsletter/008_safe_resume.sql)
+//
+// Sending works in small chunks and saves each chunk's results straight away, and
+// stops starting new chunks well before Vercel's 60 s limit. If a request is still
+// killed, at most one chunk is left without a result; those rows become 'unknown'
+// and are never re-sent unless the admin chooses to.
+const SEND_BUDGET_MS = 35_000;   // stop starting new chunks after this
+const CHUNK_SECONDS = 5;         // each chunk is ~5 s of sending at the configured rate
 
 function isAdmin(req) {
   const want = process.env.NEWS_ADMIN_TOKEN || "";
@@ -210,9 +218,11 @@ async function sendIssue(req, res) {
     }
 
     const started = Date.now();
+    const rate = sendRate();
+    const chunk = Math.max(1, Math.min(50, Math.floor(rate * CHUNK_SECONDS)));
     let sent = 0, failed = 0;
     while (Date.now() - started < SEND_BUDGET_MS) {
-      const rows = await rpc("claim_sends", { p_issue_id: id, p_limit: BATCH });
+      const rows = await rpc("claim_sends", { p_issue_id: id, p_limit: chunk });
       if (!rows.length) break;
       const msgs = rows.map((r) => {
         const unsubUrl = unsubLink(base, r.unsubscribe_token, r.lang);
@@ -229,7 +239,15 @@ async function sendIssue(req, res) {
     return res.status(200).json({ this_call: { sent, failed }, progress });
   }
 
-  return res.status(400).json({ error: "mode must be preview, status, test, send or retry" });
+  if (mode === "resolve") {
+    if (body.confirm !== id) return res.status(400).json({ error: "confirm must repeat the issue id" });
+    if (!["mark_sent", "resend"].includes(body.action)) return res.status(400).json({ error: "action must be mark_sent or resend" });
+    const ids = Array.isArray(body.ids) ? body.ids.map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 10000) : null;
+    const changed = await rpc("resolve_unknown", { p_issue_id: id, p_action: body.action, p_ids: ids && ids.length ? ids : null });
+    return res.status(200).json({ changed, progress: await rpc("issue_progress", { p_issue_id: id }) });
+  }
+
+  return res.status(400).json({ error: "mode must be preview, status, test, send, retry or resolve" });
 }
 
 // ── SES feedback through SNS ────────────────────────────────────────────

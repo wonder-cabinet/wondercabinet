@@ -13,6 +13,7 @@ Migrations, applied in order (already applied to the live project):
 5. `005_issue_sending.sql` — sending issues: `queue_issue`, `claim_sends`, `finish_sends`, `issue_progress`, `requeue_failed`, `audience_count`
 6. `006_bounces.sql` — `record_feedback`: SES hard bounces / spam complaints take the subscriber off the list
 7. `007_lists_admin.sql` — lists (`lists`, `list_members`), subscriber `name`, `issues.list_id`, and the `admin_*` functions behind the admin page
+8. `008_safe_resume.sql` — interrupted sends are safe: rows cut off mid-send become `unknown` and are never re-sent automatically; `resolve_unknown` lets the admin count them as sent or resend them
 
 Functions (called from `api/news.mjs` via `lib/news-db.mjs`):
 
