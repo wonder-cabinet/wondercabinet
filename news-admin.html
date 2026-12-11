@@ -53,7 +53,7 @@
   .summary td:first-child { width:260px; }
 </style>
 <link rel="stylesheet" href="/admin/news-composer.css">
-<link href="https://fonts.googleapis.com/css2?family=Amiri&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Aref+Ruqaa:wght@400;700&family=Instrument+Serif:ital@0;1&family=Noto+Naskh+Arabic:wght@400;700&display=swap" rel="stylesheet">
 </head>
 <body>
 
@@ -117,6 +117,8 @@
         <button class="b ghost" data-bulk="remove">Remove from list</button>
         <button class="b ghost" data-bulk="unsubscribed">Unsubscribe</button>
         <button class="b ghost" data-bulk="active">Re-activate</button>
+        <button class="b ghost" data-bulk="lang-en">Set to English</button>
+        <button class="b ghost" data-bulk="lang-ar">Set to Arabic</button>
       </div>
       <table>
         <thead><tr><th><input type="checkbox" id="selAll" aria-label="Select all"></th><th>Email</th><th>Name</th><th>Lang</th><th>Status</th><th>Lists</th><th>Source</th><th>Joined</th></tr></thead>
@@ -288,7 +290,7 @@
     rows = r.rows; total = r.total; selected.clear(); updateSel();
     $("#subRows").innerHTML = rows.map((s) => `<tr>
       <td><input type="checkbox" data-id="${s.id}" aria-label="Select ${esc(s.email)}"></td>
-      <td>${esc(s.email)}</td><td>${esc(s.name || "")}</td><td>${s.lang}</td>
+      <td>${esc(s.email)}</td><td>${esc(s.name || "")}</td><td><select data-lang="${s.id}" aria-label="Language for ${esc(s.email)}" style="padding:2px 4px"><option value="en" ${s.lang === "en" ? "selected" : ""}>EN</option><option value="ar" ${s.lang === "ar" ? "selected" : ""}>AR</option></select></td>
       <td><span class="pill st-${s.status}" title="${esc(s.bounce_reason || "")}">${s.status}</span></td>
       <td>${s.lists.map((n) => `<span class="pill">${esc(n)}</span>`).join("")}</td>
       <td class="muted">${esc(s.source || "")}</td><td class="muted">${new Date(s.created_at).toLocaleDateString("en-GB")}</td></tr>`).join("")
@@ -300,12 +302,20 @@
   $("#sStatus").onchange = $("#sList").onchange = () => { page = 0; loadSubs(); };
   $("#prev").onclick = () => { page--; loadSubs(); }; $("#next").onclick = () => { page++; loadSubs(); };
   function updateSel() { $("#selCount").textContent = `${selected.size} selected`; }
+  $("#subRows").addEventListener("change", async (e) => {
+    const sl = e.target.closest("[data-lang]"); if (!sl) return;
+    e.stopPropagation();
+    try { await api("set_lang", { ids: [sl.dataset.lang], lang: sl.value }); toast(`Now gets ${sl.value === "ar" ? "Arabic" : "English"}.`); } catch { loadSubs(); }
+  });
   $("#subRows").onchange = (e) => { const c = e.target.closest("[data-id]"); if (!c) return; c.checked ? selected.add(c.dataset.id) : selected.delete(c.dataset.id); updateSel(); };
   $("#selAll").onchange = (e) => { $$("#subRows [data-id]").forEach((c) => { c.checked = e.target.checked; e.target.checked ? selected.add(c.dataset.id) : selected.delete(c.dataset.id); }); updateSel(); };
   $$("[data-bulk]").forEach((b) => (b.onclick = async () => {
     const ids = [...selected]; if (!ids.length) return toast("Select people first.");
     const act = b.dataset.bulk;
-    if (act === "add" || act === "remove") {
+    if (act === "lang-en" || act === "lang-ar") {
+      const n = await api("set_lang", { ids, lang: act.slice(5) });
+      toast(`${fmt(n)} now get ${act === "lang-ar" ? "Arabic" : "English"}.`);
+    } else if (act === "add" || act === "remove") {
       const list = $("#bulkList").value; if (!list) return toast("Choose a list first.");
       const n = await api("members", { list, ids, add: act === "add" });
       toast(`${fmt(n)} ${act === "add" ? "added to" : "removed from"} the list.`);
