@@ -96,8 +96,6 @@
 .blk .rich ul, .blk .rich ol { margin:0 0 14px; padding-inline-start:24px; }
 .blk .rich a { color:var(--cv-link); }
 .blk .hd { line-height:1.2; }
-.blk .hd.display { font-family:'Instrument Serif',Georgia,serif; font-style:italic; }
-.cv[dir=rtl] .blk .hd { font-family:inherit; font-style:normal; }
 .blk .img-ph { border:1px dashed var(--cv-ink); padding:28px 16px; text-align:center; font-size:14px; }
 .blk img.pv { display:block; max-width:100%; height:auto; }
 .blk .btn-pv { display:inline-block; padding:13px 26px; line-height:1.2; }

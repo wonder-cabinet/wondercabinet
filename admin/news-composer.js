@@ -6,7 +6,7 @@
 // Saves drafts through /api/news?a=admin (issue_* ops) and sends through the
 // existing /api/news?a=send flow (test sends, then the real send).
 
-import { issueEmail, cleanRich, designOf, DEFAULT_DESIGN, FONTS } from "/lib/news-email.mjs";
+import { issueEmail, cleanRich, designOf, DEFAULT_DESIGN, FONTS, AR_FONTS, HEADING_STYLES, headingCss, headingStyleOf } from "/lib/news-email.mjs";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -36,7 +36,7 @@ const sendApi = (args) => call("/api/news?a=send", args);
 
 // ── blocks ──────────────────────────────────────────────────────────────
 const TYPES = {
-  heading: { label: "Heading", make: () => ({ type: "heading", text: "", level: 2, align: "", font: "display" }) },
+  heading: { label: "Heading", make: () => ({ type: "heading", text: "", level: 2, align: "" }) },
   rich: { label: "Text", make: () => ({ type: "rich", html: "<p></p>" }) },
   image: { label: "Image", make: () => ({ type: "image", src: "", alt: "", href: "", width: 100, align: "center" }) },
   button: { label: "Button", make: () => ({ type: "button", text: "Read more", href: "https://wondercabinet.space", align: "" }) },
@@ -47,25 +47,25 @@ const TYPES = {
 };
 
 const TEMPLATES = {
-  blank: { name: "Blank", desc: "A heading and a paragraph.", blocks: () => [
-    { type: "heading", text: "", level: 1, font: "display" },
+  blank: { name: "Blank", desc: "A heading and a paragraph.", style: { heading: "title" }, blocks: () => [
+    { type: "heading", text: "", level: 1 },
     { type: "rich", html: "<p></p>" },
   ] },
-  announce: { name: "Announcement", desc: "Big image, headline, text and a button.", blocks: () => [
+  announce: { name: "Announcement", desc: "Big image, headline, text and a button.", style: { heading: "title" }, blocks: () => [
     { type: "image", src: "", alt: "", width: 100, align: "center" },
-    { type: "heading", text: "Something new at Wonder Cabinet", level: 1, font: "display" },
+    { type: "heading", text: "Something new at Wonder Cabinet", level: 1 },
     { type: "rich", html: "<p>Tell people what's happening, when, and why they should come.</p>" },
     { type: "button", text: "Find out more", href: "https://wondercabinet.space", align: "" },
   ] },
-  program: { name: "What's on", desc: "A short intro and a list of events.", blocks: () => [
-    { type: "heading", text: "This week at Wonder Cabinet", level: 1, font: "display" },
+  program: { name: "What's on", desc: "A short intro and a list of events.", style: { heading: "title" }, blocks: () => [
+    { type: "heading", text: "This week at Wonder Cabinet", level: 1 },
     { type: "rich", html: "<p>A short note to open the week.</p>" },
     { type: "event", title: "Event title", when: "Thursday 18 December · 19:00", where: "Wonder Cabinet, Bethlehem", href: "https://wondercabinet.space" },
     { type: "event", title: "Event title", when: "Saturday 20 December · 11:00", where: "Wonder Cabinet, Bethlehem", href: "https://wondercabinet.space" },
     { type: "spacer", height: 8 },
     { type: "button", text: "See the full programme", href: "https://wondercabinet.space", align: "" },
   ] },
-  letter: { name: "Letter", desc: "Just words, in a serif, like a note.", style: { font: "serif" }, blocks: () => [
+  letter: { name: "Letter", desc: "Just words, in a serif, like a note.", style: { font: "serif", heading: "serif" }, blocks: () => [
     { type: "rich", html: "<p>Dear friends,</p><p></p><p>With warmth,<br>Wonder Cabinet</p>" },
   ] },
 };
@@ -301,7 +301,10 @@ function renderContent(ed) {
   const d = design();
   const cv = h(`<div class="cv" dir="${rtl ? "rtl" : "ltr"}" id="cv"></div>`);
   cv.style.setProperty("--cv-bg", d.bg); cv.style.setProperty("--cv-panel", d.panel); cv.style.setProperty("--cv-ink", d.ink);
-  cv.style.setProperty("--cv-link", d.link); cv.style.setProperty("--cv-font", FONTS[d.font]); cv.style.setProperty("--cv-size", `${d.size}px`);
+  cv.style.setProperty("--cv-link", d.link); cv.style.setProperty("--cv-font", rtl ? AR_FONTS[d.arFont] : FONTS[d.font]); cv.style.setProperty("--cv-size", `${rtl ? d.size + 2 : d.size}px`);
+  // headings inside rich text use the design's heading style, as in the email
+  const hx = (l) => { const x = headingCss(d.heading, l, d, rtl); return `font-family:${x.family};${x.css}`; };
+  cv.append(h(`<style>${[1, 2, 3].map((l) => `#cv .rich h${l}{${hx(l)}}`).join("")}</style>`));
   const items = content();
   items.forEach((b, i) => {
     if (!ro) cv.append(addRow(i));
@@ -368,15 +371,16 @@ function blockEl(b, i, ro) {
   const edit = ro ? "false" : "true";
   switch (b.type) {
     case "heading": {
-      const size = [0, 2.1, 1.5, 1.2][[1, 2, 3].includes(+b.level) ? +b.level : 2];
-      const hd = h(`<div class="hd ${b.font === "body" ? "" : "display"}" contenteditable="${ro ? "false" : "plaintext-only"}" data-ph="Heading" style="font-size:${size}em;text-align:${al(b.align, "start")};${b.color ? `color:${esc(b.color)}` : ""}"></div>`);
+      const hs = headingCss(headingStyleOf(b, d), b.level, d, lang === "ar");
+      const hd = h(`<div class="hd" contenteditable="${ro ? "false" : "plaintext-only"}" data-ph="Heading"></div>`);
+      hd.style.cssText = `font-family:${hs.family};${hs.css};text-align:${al(b.align, "start")};${b.color ? `color:${b.color}` : ""}`;
       hd.textContent = b.text || "";
       hd.oninput = () => { b.text = hd.innerText.replace(/\n+$/, ""); changed(); };
       hd.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); insertBlock(i + 1, "rich", true); } };
       el.append(hd);
       if (i === sel && !ro) el.append(props(`
         <label>Size <select data-p="level"><option value="1">Large</option><option value="2">Medium</option><option value="3">Small</option></select></label>
-        <label>Font <select data-p="font"><option value="display">Instrument Serif italic</option><option value="body">Body font</option></select></label>
+        <label>Style <select data-p="style"><option value="">Same as Design (${esc(HEADING_STYLES[d.heading].label)})</option>${Object.entries(HEADING_STYLES).map(([k, v]) => `<option value="${k}" ${headingStyleOf(b, { heading: "" }) === k && (b.style || b.font) ? "selected" : ""}>${esc(v.label)}</option>`).join("")}</select></label>
         <label>Align <select data-p="align">${ALIGN_OPTS(b.align)}</select></label>
         <label>Colour <input type="color" data-p="color" value="${esc(b.color || d.ink)}"></label>
         ${b.color ? `<button class="ibtn" data-reset="color">Reset colour</button>` : ""}`, b, true));
@@ -511,7 +515,9 @@ function props(html, b, rerender) {
       if (["level", "width", "thickness", "height", "radius"].includes(k)) v = Number(v);
       if (b[k] === v) return;
       if (final) snapshot();
-      b[k] = v; changed();
+      b[k] = v;
+      if (k === "style") { delete b.font; if (!v) delete b.style; }
+      changed();
       if (rerender && final) rerenderBlock();
     };
     inp.addEventListener("input", () => apply(inp.type !== "text" && inp.type !== "range" && inp.type !== "color"));
@@ -606,6 +612,9 @@ async function shrink(file) {
 function toolbar() {
   const t = h(`<div class="rt off" id="rt" aria-label="Text formatting">
     <select data-block title="Paragraph style"><option value="p">Paragraph</option><option value="h1">Title</option><option value="h2">Heading</option><option value="h3">Subheading</option><option value="blockquote">Quote</option></select>
+    <select data-font title="Font"><option value="">Font</option>
+      <optgroup label="English"><option value="Helvetica Neue">Helvetica Neue (website)</option><option value="Instrument Serif">Instrument Serif</option><option value="Georgia">Georgia</option><option value="Courier New">Courier</option></optgroup>
+      <optgroup label="Arabic"><option value="Amiri">Amiri (website)</option><option value="Aref Ruqaa">Aref Ruqaa (calligraphy)</option><option value="Noto Naskh Arabic">Noto Naskh</option><option value="Tahoma">Tahoma (sans)</option></optgroup></select>
     <select data-size title="Text size"><option value="">Size</option><option value="13">Small</option><option value="16">Normal</option><option value="20">Large</option><option value="28">Huge</option></select>
     <span class="sep"></span>
     <button class="ibtn" data-c="bold" title="Bold (Ctrl+B)"><b>B</b></button>
@@ -637,12 +646,13 @@ function toolbar() {
   $$("select,input", t).forEach((x) => x.addEventListener("mousedown", keepSel));
   $("[data-block]", t).onchange = (e) => { restoreSel(); exec("formatBlock", `<${e.target.value}>`); };
   $("[data-size]", t).onchange = (e) => { restoreSel(); fontSize(e.target.value); e.target.value = ""; };
+  $("[data-font]", t).onchange = (e) => { restoreSel(); if (e.target.value) exec("fontName", e.target.value); e.target.value = ""; };
   $$("[data-color]", t).forEach((inp) => (inp.onchange = () => { restoreSel(); exec(inp.dataset.color, inp.value); inp.previousElementSibling.style.background = inp.value; }));
   return t;
 }
 function setToolbar(on) { const t = $("#rt"); if (t) t.classList.toggle("off", !on); }
 function exec(cmd, val = null) {
-  document.execCommand("styleWithCSS", false, cmd === "foreColor" || cmd === "hiliteColor");
+  document.execCommand("styleWithCSS", false, cmd === "foreColor" || cmd === "hiliteColor" || cmd === "fontName");
   document.execCommand(cmd, false, val);
   const r = document.activeElement && document.activeElement.closest(".rich");
   if (r) r.dispatchEvent(new Event("input"));
@@ -700,22 +710,38 @@ function renderDesign(ed) {
       <div class="cm-field"><label>Email background</label><input type="color" data-d="panel" value="${d.panel}"></div>
       <div class="cm-field"><label>Text</label><input type="color" data-d="ink" value="${d.ink}"></div>
       <div class="cm-field"><label>Links</label><input type="color" data-d="link" value="${d.link}"></div>
+      <div class="cm-field"><label>Headings</label><select data-d="heading">${Object.entries(HEADING_STYLES).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("")}</select><div class="hint">Changing this restyles every heading.</div></div>
+      <div class="cm-field"><label>Heading preview</label><div id="dzHead" style="padding:4px 0"></div></div>
       <div class="cm-field"><label>Body font (English)</label><select data-d="font">
-        <option value="sans">Helvetica / Arial</option><option value="serif">Georgia</option><option value="display">Instrument Serif (falls back to Georgia)</option><option value="mono">Courier</option></select></div>
+        <option value="sans">Helvetica Neue (website)</option><option value="serif">Georgia</option><option value="display">Instrument Serif</option><option value="mono">Courier</option></select></div>
+      <div class="cm-field"><label>Body font (Arabic)</label><select data-d="arFont">
+        <option value="amiri">Amiri (website)</option><option value="naskh">Noto Naskh</option><option value="sans">Tahoma / Segoe (sans)</option><option value="ruqaa">Aref Ruqaa (calligraphy)</option></select></div>
       <div class="cm-field"><label>Text size</label><select data-d="size">${[14, 15, 16, 17, 18].map((s) => `<option value="${s}">${s}px</option>`).join("")}</select></div>
       <div class="cm-field"><label>Email width</label><select data-d="width">${[480, 520, 560, 600, 640].map((s) => `<option value="${s}">${s}px${s === 600 ? " (classic)" : ""}</option>`).join("")}</select></div>
       <div class="cm-field"><label>Header</label><label style="text-transform:none;letter-spacing:0;font-size:14px"><input type="checkbox" data-d="header" ${d.header ? "checked" : ""}> Show “Wonder Cabinet · مجلس العجب” at the top</label></div>
     </div>
-    <p class="muted" style="font-size:13px;margin-top:18px">The design is shared by the English and Arabic versions. Arabic always uses Amiri / Noto Naskh. Many email apps don't load web fonts, so Instrument Serif shows as Georgia in Gmail and Outlook.</p>
+    <p class="muted" style="font-size:13px;margin-top:18px">The fonts and heading styles come from the website (Helvetica Neue and Amiri, with Aref Ruqaa for calligraphy). The design is shared by the English and Arabic versions. Apple Mail and iPhone show the web fonts; Gmail and Outlook don't load web fonts, so there Instrument Serif shows as Georgia, Amiri as the phone's Arabic serif, and Helvetica Neue as Helvetica or Arial.</p>
   </div>`);
   $$("[data-d]", w).forEach((inp) => {
     const k = inp.dataset.d;
     if (inp.tagName === "SELECT") inp.value = String(d[k]);
     inp.disabled = ro;
-    const apply = (final) => { if (final) snapshot(); let v = inp.type === "checkbox" ? inp.checked : inp.value; if (k === "size" || k === "width") v = Number(v); setDesign({ [k]: v }); changed(); };
+    const apply = (final) => {
+      if (final) snapshot();
+      let v = inp.type === "checkbox" ? inp.checked : inp.value; if (k === "size" || k === "width") v = Number(v);
+      setDesign({ [k]: v });
+      if (k === "heading") for (const key of ["body_en", "body_ar"]) for (const b of issue[key] || []) if (b.type === "heading") { delete b.style; delete b.font; }
+      changed(); headPreview();
+    };
     inp.addEventListener("input", () => apply(inp.type !== "color"));
     inp.addEventListener("change", () => { if (inp.type === "color") snapshot(); });
   });
+  const headPreview = () => {
+    const dd = design();
+    const en = headingCss(dd.heading, 2, dd, false), ar = headingCss(dd.heading, 2, dd, true);
+    $("#dzHead", w).innerHTML = `<div style="font-family:${esc(en.family)};${en.css};color:${dd.ink}">Winter programme</div><div dir="rtl" style="font-family:${esc(ar.family)};${ar.css};color:${dd.ink}">البرنامج الشتوي</div>`;
+  };
+  headPreview();
   w.querySelector(".swatches").onclick = (e) => {
     const b = e.target.closest("[data-pal]"); if (!b) return;
     const { name, ...p } = PALETTES[+b.dataset.pal];
