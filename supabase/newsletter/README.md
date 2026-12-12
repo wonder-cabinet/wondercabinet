@@ -15,6 +15,7 @@ Migrations, applied in order (already applied to the live project):
 7. `007_lists_admin.sql` — lists (`lists`, `list_members`), subscriber `name`, `issues.list_id`, and the `admin_*` functions behind the admin page
 8. `008_safe_resume.sql` — interrupted sends are safe: rows cut off mid-send become `unknown` and are never re-sent automatically; `resolve_unknown` lets the admin count them as sent or resend them
 9. `009_opens.sql` — open tracking: `sends.opened_at / last_opened_at / open_count` and `record_open`
+10. `010_multi_lists.sql` — one email to several lists: `issues.list_ids` (empty = everyone); people on more than one list get it once
 
 Functions (called from `api/news.mjs` via `lib/news-db.mjs`):
 
