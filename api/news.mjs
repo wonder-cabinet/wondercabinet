@@ -17,6 +17,9 @@
 //        scripts/news-send.mjs, which is the way to call it.
 //   POST /api/news?a=admin         admin only: lists, subscribers, import (lib/news-admin.mjs),
 //        used by the /news-admin page. Never sends email.
+//   GET  /api/news?a=o&s=<id>.<sig>  open tracking: a 1×1 GIF in each issue email;
+//        records the open on that send row (signature = HMAC of the id, so the
+//        address can't be guessed or edited). Always answers with the image.
 //   POST /api/news?a=ses           Amazon SNS → SES bounces and complaints
 //        (signature-checked; only NEWS_SNS_TOPIC_ARN). Hard bounces and spam
 //        complaints take the subscriber off the list. See lib/news-sns.mjs.
@@ -25,7 +28,7 @@
 // (functions subscribe / confirm / unsubscribe — see supabase/newsletter/).
 // Mail: lib/news-mail.mjs (NEWS_MAIL_PROVIDER=log|ses|resend; default log).
 
-import { timingSafeEqual } from "node:crypto";
+import { timingSafeEqual, createHmac } from "node:crypto";
 import { rpc, insert, select } from "../lib/news-db.mjs";
 import { sendMail, sendMany, mailProvider, sendRate } from "../lib/news-mail.mjs";
 import { welcomeEmail, issueEmail, page } from "../lib/news-templates.mjs";
@@ -159,6 +162,25 @@ function isAdmin(req) {
   return timingSafeEqual(Buffer.from(got), Buffer.from(want));
 }
 
+// ── open tracking ───────────────────────────────────────────────────────
+const openSig = (id) => createHmac("sha256", `${process.env.NEWS_ADMIN_TOKEN || ""}:open`).update(String(id)).digest("base64url").slice(0, 16);
+const openPixel = (base, sendId) =>
+  `<img src="${base}/api/news?a=o&amp;s=${sendId}.${openSig(sendId)}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0;" />`;
+const withPixel = (html, base, sendId) => html.replace(/<\/body>/i, `${openPixel(base, sendId)}</body>`);
+const GIF = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
+
+async function trackOpen(req, res) {
+  const [id, sig] = String((req.query || {}).s || "").split(".");
+  const want = /^\d{1,15}$/.test(id) ? Buffer.from(openSig(id)) : null;
+  const got = Buffer.from(String(sig || ""));
+  if (want && got.length === want.length && timingSafeEqual(got, want)) {
+    try { await rpc("record_open", { p_send_id: Number(id) }); } catch (err) { console.error("[news] record_open failed", err.message); }
+  }
+  res.setHeader("Content-Type", "image/gif");
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+  return res.status(200).send(GIF);
+}
+
 const unsubLink = (base, token, lang) => `${base}/api/news?a=unsub&t=${token}&l=${lang}`;
 const listHeaders = (unsubUrl) => ({
   "List-Unsubscribe": `<${unsubUrl}>`,
@@ -227,7 +249,7 @@ async function sendIssue(req, res) {
       const msgs = rows.map((r) => {
         const unsubUrl = unsubLink(base, r.unsubscribe_token, r.lang);
         const mail = issueEmail({ issue, lang: r.lang, unsubUrl });
-        return { to: r.email, subject: mail.subject, html: mail.html, text: mail.text, headers: listHeaders(unsubUrl) };
+        return { to: r.email, subject: mail.subject, html: withPixel(mail.html, base, r.send_id), text: mail.text, headers: listHeaders(unsubUrl) };
       });
       const results = await sendMany(msgs);
       results.forEach((r) => (r.ok ? sent++ : failed++));
@@ -288,6 +310,8 @@ export default async function handler(req, res) {
     if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
     return subscribe(req, res);
   }
+
+  if (action === "o") return trackOpen(req, res);
 
   if (action === "ses") {
     if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
