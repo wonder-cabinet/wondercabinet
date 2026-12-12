@@ -80,6 +80,10 @@ const PALETTES = [
 
 // ── state ───────────────────────────────────────────────────────────────
 let lists = [];
+// the lists an email goes to ([] = everyone who is subscribed)
+const listIdsOf = (x) => (x && Array.isArray(x.list_ids) && x.list_ids.length ? x.list_ids : x && x.list_id ? [x.list_id] : []);
+const listNameOf = (id) => (lists.find((l) => l.id === id) || {}).name || "a deleted list";
+const audienceLabel = (x) => { const ids = listIdsOf(x); return ids.length ? ids.map(listNameOf).join(", ") : "Everyone"; };
 let issue = null;        // the issue being edited (server row + local edits)
 let lang = "en";
 let sel = -1;            // selected block index
@@ -124,13 +128,12 @@ async function loadList() {
 }
 
 function renderList(rows) {
-  const listName = (id) => (id ? (lists.find((l) => l.id === id) || {}).name || "a list" : "Everyone");
   pane().innerHTML = `<div class="em-head"><h1>Emails</h1><button class="b" id="emNew">New email</button></div>
     ${rows.length ? `<table><thead><tr><th>Email</th><th>Status</th><th>To</th><th>Edited</th><th></th></tr></thead><tbody>
     ${rows.map((r) => `<tr>
       <td><a href="#" data-open="${r.id}" class="em-title">${esc(r.title || "Untitled email")}</a><div class="em-sub muted">${esc(r.subject_en || "No subject yet")}${r.subject_ar ? ` · <span dir="rtl">${esc(r.subject_ar)}</span>` : ""}</div></td>
       <td><span class="pill st-${r.status}">${r.status}</span>${r.sent_at ? `<div class="muted em-sub">${new Date(r.sent_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</div>` : ""}</td>
-      <td>${esc(listName(r.list_id))}</td>
+      <td>${esc(audienceLabel(r))}</td>
       <td class="muted">${new Date(r.updated_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</td>
       <td class="em-actions">${r.status !== "draft" ? `<button class="b" data-report="${r.id}">Report</button>` : ""}<button class="b ghost" data-open="${r.id}">${r.status === "draft" ? "Edit" : "View"}</button><button class="b ghost" data-dup="${r.id}">Duplicate</button>${r.status === "draft" ? `<button class="b ghost" data-delete="${r.id}">Delete</button>` : ""}</td>
     </tr>`).join("")}</tbody></table>`
@@ -165,7 +168,7 @@ async function showReport(id) {
   const delivered = n("sent");
   const opened = rows.filter((x) => x.opened_at).length;
   const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : "–");
-  const listName = r.issue.list_id ? (lists.find((l) => l.id === r.issue.list_id) || {}).name || "a list" : "Everyone";
+  const listName = audienceLabel(r.issue);
   let filter = "all", q = "";
   pane().innerHTML = `
     <div class="em-head"><div><a href="#" id="rpBack">← Emails</a><h1 style="margin-top:8px">${esc(r.issue.title || "Untitled email")}</h1>
@@ -841,8 +844,10 @@ function renderDesign(ed) {
 function renderSettings(ed) {
   const ro = readOnly();
   const w = h(`<div>
-    <div class="cm-field"><label>Send to</label><select id="stList"><option value="">Everyone who is subscribed</option>${lists.map((l) => `<option value="${l.id}">${esc(l.name)} (${fmt(l.active)} active)</option>`).join("")}</select>
-      <div class="hint">Unsubscribed, bounced and spam-complaint addresses are always left out.</div></div>
+    <div class="cm-field"><label>Send to</label><div class="cm-lists" id="stList">
+      <label class="row"><input type="checkbox" value=""> <b>Everyone who is subscribed</b></label>
+      ${lists.map((l) => `<label class="row"><input type="checkbox" value="${l.id}"> ${esc(l.name)} <span class="muted">(${fmt(l.active)} active)</span></label>`).join("")}</div>
+      <div class="hint">Pick one or more lists. Someone on more than one of them gets the email once. Unsubscribed, bounced and spam-complaint addresses are always left out.</div></div>
     <h2>Languages</h2>
     <label class="row" style="margin-bottom:6px"><input type="radio" name="stLangs" value="own"> Each person gets the email in their own language</label>
     <label class="row" style="margin-bottom:6px"><input type="radio" name="stLangs" value="both"> Everyone gets one email with both languages</label>
@@ -855,7 +860,9 @@ function renderSettings(ed) {
     <tr><td>Created</td><td>${new Date(issue.created_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</td></tr>
     <tr><td>Email id</td><td><code style="font-size:12px">${issue.id}</code></td></tr></table>
   </div>`);
-  const ls = $("#stList", w); ls.value = issue.list_id || ""; ls.disabled = ro;
+  const ls = $("#stList", w);
+  const showLists = () => { const ids = listIdsOf(issue); $$("input", ls).forEach((c) => { c.checked = c.value ? ids.includes(c.value) : !ids.length; c.disabled = ro; }); };
+  showLists();
   const dz = design();
   $$('[name="stLangs"]', w).forEach((r) => { r.checked = r.value === dz.langs; r.disabled = ro; r.onchange = () => setLangs(r.value); });
   $("#stOrder", w).value = dz.order; $("#stOrder", w).disabled = ro;
@@ -864,7 +871,12 @@ function renderSettings(ed) {
   $("#stLangNote", w).textContent = dz.langs === "both"
     ? "Write the English and Arabic versions separately (switch with English / العربية at the top). Everyone gets both, one after the other, with both subject lines joined by “·”."
     : "If the Arabic version has no subject or no content, Arabic subscribers get the English one.";
-  ls.onchange = () => { issue.list_id = ls.value || null; changed(false); };
+  ls.onchange = (e) => {
+    const c = e.target;
+    issue.list_ids = c.value ? $$("input", ls).filter((x) => x.value && x.checked).map((x) => x.value) : [];
+    issue.list_id = issue.list_ids[0] || null;
+    showLists(); changed(false);
+  };
   $("#stCopy", w).disabled = $("#stClear", w).disabled = ro;
   $("#stCopy", w).onclick = () => { if (!confirm("Replace the whole Arabic version with a copy of the English one?")) return; snapshot(); issue.body_ar = clone(issue.body_en); changed(); lang = "ar"; tab = "content"; renderAll(); };
   $("#stClear", w).onclick = () => { if (!confirm("Remove the Arabic version? Arabic subscribers will get the English email.")) return; snapshot(); issue.body_ar = []; issue.subject_ar = ""; issue.preheader_ar = ""; changed(); renderAll(); };
@@ -920,8 +932,8 @@ function snapshot() {
   if (!baseline || undo[undo.length - 1] === baseline) return;
   undo.push(baseline); if (undo.length > 100) undo.shift(); redo = [];
 }
-const FIELDS = ["title", "subject_en", "subject_ar", "preheader_en", "preheader_ar", "body_en", "body_ar", "list_id"];
-const pick = (x) => Object.fromEntries(FIELDS.map((k) => [k, x[k] ?? null]));
+const FIELDS = ["title", "subject_en", "subject_ar", "preheader_en", "preheader_ar", "body_en", "body_ar", "list_ids"];
+const pick = (x) => ({ ...Object.fromEntries(FIELDS.map((k) => [k, x[k] ?? null])), list_ids: listIdsOf(x) });
 function restore(from, to) {
   if (!from.length || readOnly()) return;
   to.push(JSON.stringify(pick(issue)));
@@ -1014,14 +1026,14 @@ async function sendModal() {
   const m = modal(`<h2>${issue.status === "sending" ? "Continue sending" : "Send this email"}</h2><div id="sBody" class="muted">Checking the audience…</div>`);
   let st;
   try { st = await sendApi({ issue: issue.id, mode: "status" }); } catch (e) { $("#sBody", m).innerHTML = `<p class="warn">${esc(e.message)}</p><div class="btns"><button class="b ghost" data-close>Close</button></div>`; return; }
-  const a = st.audience || {}, list = issue.list_id ? (lists.find((l) => l.id === issue.list_id) || {}).name : null;
+  const a = st.audience || {}, chosen = listIdsOf(issue).map(listNameOf);
   const hasAr = (issue.body_ar || []).some((b) => b.type !== "style") && issue.subject_ar;
   const total = Number(a.total || 0);
   $("#sBody", m).classList.remove("muted");
   $("#sBody", m).innerHTML = `
     <table class="summary">
       <tr><td>Subject</td><td><b>${esc(issue.subject_en || "")}</b>${hasAr ? `<br><span dir="rtl">${esc(issue.subject_ar)}</span>` : ""}</td></tr>
-      <tr><td>To</td><td>${list ? `The list <b>${esc(list)}</b>` : "<b>Everyone</b> who is subscribed"}</td></tr>
+      <tr><td>To</td><td>${chosen.length > 1 ? `The lists ${chosen.map((n) => `<b>${esc(n)}</b>`).join(", ")} <span class="muted">(people on more than one get it once)</span>` : chosen.length ? `The list <b>${esc(chosen[0])}</b>` : "<b>Everyone</b> who is subscribed"}</td></tr>
       <tr><td>People</td><td><b>${fmt(total)}</b> ${bilingual() && hasArContent() ? "— everyone gets one email with English and Arabic" : `(${fmt(a.en)} English, ${fmt(a.ar)} Arabic${!hasAr && a.ar ? " — they'll get English" : ""})`}</td></tr>
       ${st.progress && st.progress.counts && Object.keys(st.progress.counts).length ? `<tr><td>So far</td><td>${Object.entries(st.progress.counts).map(([k, v]) => `${fmt(v)} ${k}`).join(" · ")}</td></tr>` : ""}
     </table>
