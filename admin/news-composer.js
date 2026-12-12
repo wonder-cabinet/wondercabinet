@@ -132,11 +132,13 @@ function renderList(rows) {
       <td><span class="pill st-${r.status}">${r.status}</span>${r.sent_at ? `<div class="muted em-sub">${new Date(r.sent_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</div>` : ""}</td>
       <td>${esc(listName(r.list_id))}</td>
       <td class="muted">${new Date(r.updated_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</td>
-      <td class="em-actions"><button class="b ghost" data-open="${r.id}">${r.status === "draft" ? "Edit" : "View"}</button><button class="b ghost" data-dup="${r.id}">Duplicate</button>${r.status === "draft" ? `<button class="b ghost" data-delete="${r.id}">Delete</button>` : ""}</td>
+      <td class="em-actions">${r.status !== "draft" ? `<button class="b" data-report="${r.id}">Report</button>` : ""}<button class="b ghost" data-open="${r.id}">${r.status === "draft" ? "Edit" : "View"}</button><button class="b ghost" data-dup="${r.id}">Duplicate</button>${r.status === "draft" ? `<button class="b ghost" data-delete="${r.id}">Delete</button>` : ""}</td>
     </tr>`).join("")}</tbody></table>`
     : `<div class="note">No emails yet. Press <b>New email</b> to write the first one. Nothing is sent until you press Send and confirm.</div>`}`;
   $("#emNew").onclick = newEmail;
   pane().onclick = async (e) => {
+    const rp = e.target.closest("[data-report]");
+    if (rp) return showReport(rp.dataset.report);
     const o = e.target.closest("[data-open]"), d = e.target.closest("[data-dup]"), x = e.target.closest("[data-delete]");
     if (o) { e.preventDefault(); openEmail(o.dataset.open); }
     if (d) { const r = await admin("issue_duplicate", { id: d.dataset.dup }); toast("Copied. Opening the copy."); openEmail(r.id); }
@@ -146,6 +148,88 @@ function renderList(rows) {
       await admin("issue_delete", { id: r.id }); toast("Draft deleted."); loadList();
     }
   };
+}
+
+// ── report: who it went to, who opened it ───────────────────────────────
+const when = (t) => (t ? new Date(t).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
+const STATUS_LABEL = { sent: "sent", failed: "failed", unknown: "not sure", queued: "waiting", sending: "sending now", skipped: "skipped (unsubscribed)", bounced: "bounced", complained: "spam complaint" };
+
+async function showReport(id) {
+  if ($("#composer") && !$("#composer").classList.contains("hide")) closeComposer(true);
+  if (!lists.length) { try { lists = await admin("lists"); } catch {} }
+  pane().innerHTML = `<p class="muted">Loading report…</p>`;
+  let r;
+  try { r = await admin("issue_report", { id }); } catch (e) { pane().innerHTML = `<p class="warn">${esc(e.message)}</p>`; return; }
+  const rows = r.rows, p = r.progress || {}, c = p.counts || {};
+  const n = (k) => Number(c[k] || 0);
+  const delivered = n("sent");
+  const opened = rows.filter((x) => x.opened_at).length;
+  const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : "–");
+  const listName = r.issue.list_id ? (lists.find((l) => l.id === r.issue.list_id) || {}).name || "a list" : "Everyone";
+  let filter = "all", q = "";
+  pane().innerHTML = `
+    <div class="em-head"><div><a href="#" id="rpBack">← Emails</a><h1 style="margin-top:8px">${esc(r.issue.title || "Untitled email")}</h1>
+      <div class="muted">${esc(r.issue.subject_en || "")} · to ${esc(listName)} · <span class="pill st-${r.issue.status}">${p.unknown ? "interrupted" : r.issue.status}</span>${r.issue.sent_at ? ` · finished ${when(r.issue.sent_at)}` : ""}</div></div>
+      <div class="row"><button class="b ghost" id="rpRefresh">Refresh</button><button class="b ghost" id="rpCsv">Download CSV</button><button class="b ghost" id="rpOpen">View email</button></div></div>
+    <div class="cards">
+      <div class="card"><div class="n">${fmt(rows.length)}</div><div class="l">Recipients</div></div>
+      <div class="card"><div class="n">${fmt(delivered)}</div><div class="l">Sent</div></div>
+      <div class="card"><div class="n">${r.opens_tracked ? fmt(opened) : "–"}</div><div class="l">Opened ${r.opens_tracked && delivered ? `(${pct(opened, delivered)})` : ""}</div></div>
+      <div class="card"><div class="n">${fmt(n("failed") + n("bounced"))}</div><div class="l">Failed / bounced</div></div>
+      <div class="card"><div class="n">${fmt(n("unknown"))}</div><div class="l">Not sure</div></div>
+      <div class="card"><div class="n">${fmt(n("queued") + n("sending"))}</div><div class="l">Still to send</div></div>
+    </div>
+    <div id="rpUnknown"></div>
+    <div class="row" style="margin-top:20px">
+      <div class="seg" id="rpFilter">${[["all", "All"], ["sent", "Sent"], ["opened", "Opened"], ["notopened", "Not opened"], ["failed", "Failed"], ["unknown", "Not sure"], ["queued", "Still to send"]].map(([k, l]) => `<button data-f="${k}" class="${k === "all" ? "on" : ""}">${l}</button>`).join("")}</div>
+      <input type="search" id="rpQ" placeholder="Search email or name" size="26">
+    </div>
+    <table><thead><tr><th>Email</th><th>Name</th><th>Lang</th><th>Status</th><th>Sent</th><th>Opened</th><th>Opens</th></tr></thead><tbody id="rpRows"></tbody></table>
+    <p class="muted" style="font-size:13px;margin-top:16px">${r.opens_tracked ? "Opens are counted when the email's images load. Some apps block images, so real opens are higher; Apple Mail loads images for privacy, which can count an open the reader didn't make. Emails sent before open tracking started show no opens." : "Open tracking isn't switched on in the database yet."}</p>`;
+  const draw = () => {
+    const ql = q.toLowerCase();
+    const shown = rows.filter((x) => {
+      if (ql && !(`${x.email} ${x.name || ""}`.toLowerCase().includes(ql))) return false;
+      if (filter === "all") return true;
+      if (filter === "opened") return !!x.opened_at;
+      if (filter === "notopened") return x.status === "sent" && !x.opened_at;
+      if (filter === "failed") return ["failed", "bounced", "complained"].includes(x.status);
+      if (filter === "queued") return ["queued", "sending"].includes(x.status);
+      return x.status === filter;
+    });
+    $("#rpRows").innerHTML = shown.map((x) => `<tr>
+      <td>${esc(x.email)}</td><td>${esc(x.name || "")}</td><td>${esc(x.lang || "")}</td>
+      <td><span class="pill ${x.status === "sent" ? "st-active" : ["failed", "bounced", "complained", "unknown"].includes(x.status) ? "st-bounced" : ""}" title="${esc(x.error || "")}">${esc(STATUS_LABEL[x.status] || x.status)}</span></td>
+      <td class="muted">${when(x.sent_at)}</td><td>${x.opened_at ? when(x.opened_at) : `<span class="muted">${x.status === "sent" ? "not yet" : ""}</span>`}</td><td>${x.open_count || ""}</td></tr>`).join("")
+      || `<tr><td colspan="7" class="muted">Nobody here.</td></tr>`;
+  };
+  draw();
+  $("#rpFilter").onclick = (e) => { const b = e.target.closest("[data-f]"); if (!b) return; filter = b.dataset.f; $$("#rpFilter button").forEach((x) => x.classList.toggle("on", x === b)); draw(); };
+  $("#rpQ").oninput = (e) => { q = e.target.value; draw(); };
+  $("#rpBack").onclick = (e) => { e.preventDefault(); loadList(); };
+  $("#rpRefresh").onclick = () => showReport(id);
+  $("#rpOpen").onclick = () => openEmail(id);
+  $("#rpCsv").onclick = () => {
+    const qq = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const csv = ["email,name,lang,status,sent_at,opened_at,opens,error", ...rows.map((x) => [x.email, x.name, x.lang, STATUS_LABEL[x.status] || x.status, x.sent_at, x.opened_at, x.open_count, x.error].map(qq).join(","))].join("\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    a.download = `wondercabinet-email-report-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+  };
+  if (p.unknown) {
+    $("#rpUnknown").innerHTML = `<div class="cm-banner warn" style="margin-top:16px">
+      <b>${fmt(p.unknown)} ${p.unknown === 1 ? "person" : "people"}: not sure if it was delivered.</b> The send was cut off before their result was saved, so it may or may not have reached them. That's why this email still says it's sending. Choose what to do; nobody is emailed until you do.
+      <div class="row" style="margin-top:10px"><button class="b ghost" data-resolve="mark_sent">Count them as sent (send nothing)</button><button class="b ghost" data-resolve="resend">Send to them again (some may get it twice)</button></div></div>`;
+    $("#rpUnknown").onclick = async (e) => {
+      const b = e.target.closest("[data-resolve]"); if (!b) return;
+      if (b.dataset.resolve === "resend" && !confirm(`Put these ${p.unknown} people back in the queue? You'll then press Send in the email to send to them, and anyone who already got it will get it twice.`)) return;
+      b.disabled = true;
+      try {
+        const out = await sendApi({ issue: id, mode: "resolve", confirm: id, action: b.dataset.resolve });
+        toast(b.dataset.resolve === "resend" ? `${fmt(out.changed)} back in the queue. Open the email and press Send.` : `${fmt(out.changed)} counted as sent.`);
+        showReport(id);
+      } catch (err) { toast(err.message); b.disabled = false; }
+    };
+  }
 }
 
 function newEmail() {
@@ -187,14 +271,14 @@ async function openEmail(id, row) {
   renderAll();
 }
 
-function closeComposer() {
+function closeComposer(quiet) {
   if (dirty) save();
   $("#composer").classList.add("hide");
   $("#composer").innerHTML = "";
   document.body.style.overflow = "";
   history.replaceState(null, "", location.pathname);
   issue = null;
-  loadList();
+  if (!quiet) loadList();
 }
 
 function buildShell() {
@@ -209,6 +293,7 @@ function buildShell() {
     <button class="ibtn" id="cmUndo" title="Undo (Ctrl+Z)">↶</button><button class="ibtn" id="cmRedo" title="Redo (Ctrl+Shift+Z)">↷</button>
     <div class="seg" id="cmLang"><button data-l="en">English</button><button data-l="ar">العربية</button></div>
     <button class="b ghost only-narrow" id="cmFlip">Preview</button>
+    <button class="b ghost hide" id="cmReport">Report</button>
     <button class="b ghost" id="cmTest">Send a test</button>
     <button class="b" id="cmSend">Send…</button>
   </div>
@@ -239,6 +324,7 @@ function buildShell() {
   $("#cmDev").onclick = (e) => { const b = e.target.closest("[data-d]"); if (b) { device = b.dataset.d; renderPreview(true); } };
   $("#cmFlip").onclick = () => { const b = $("#cmBody"); b.classList.toggle("show-preview"); $("#cmFlip").textContent = b.classList.contains("show-preview") ? "Edit" : "Preview"; };
   $("#cmTest").onclick = testModal;
+  $("#cmReport").onclick = () => showReport(issue.id);
   $("#cmLangs").onchange = (e) => setLangs(e.target.value);
   $("#cmSend").onclick = sendModal;
 }
@@ -252,6 +338,7 @@ function renderAll() {
   renderEditor();
   renderPreview(true);
   renderSaved();
+  $("#cmReport").classList.toggle("hide", issue.status === "draft");
   $("#cmSend").textContent = issue.status === "sending" ? "Continue sending…" : "Send…";
   $("#cmSend").disabled = issue.status === "sent" || issue.status === "cancelled";
 }
