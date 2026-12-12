@@ -142,14 +142,6 @@
 .wp-rail.wp-is-scrollable{ cursor:grab; }
 .wp-rail.wp-is-dragging{ cursor:grabbing; scroll-snap-type:none; user-select:none; -webkit-user-select:none; }
 .wp-rail.wp-is-dragging a{ pointer-events:none; }
-/* edge fades: shown by wpRail() while more cards lie beyond that edge */
-.wp-rail-wrap::before, .wp-rail-wrap::after{
-  content:""; position:absolute; top:0; bottom:18px; width:clamp(28px,5vw,72px); z-index:4;
-  pointer-events:none; opacity:0; transition:opacity .2s linear;
-}
-.wp-rail-wrap::before{ left:0;  background:linear-gradient(to right, var(--wp-bg), transparent); }
-.wp-rail-wrap::after { right:0; background:linear-gradient(to left,  var(--wp-bg), transparent); }
-.wp-rail-wrap[data-more-left]::before, .wp-rail-wrap[data-more-right]::after{ opacity:1; }
 /* prev / next */
 .wp-rail-nav{ display:flex; gap:8px; margin-top:20px; }
 .wp-rail-nav[hidden]{ display:none; }

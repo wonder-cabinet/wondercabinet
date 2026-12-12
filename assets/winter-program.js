@@ -301,7 +301,7 @@ function wpWeekHtml(w, idx, lang, other, T){
       wpDrops(w.key, 3, 1) +
     '</header>' +
     '<div class="wp-week__body"><div class="wp-rail-wrap"><ul class="wp-rail" id="wp-rail-' + w.key + '"' + (many ? ' tabindex="0" aria-label="' + name + ', ' + T.events(w.events.length) + '"' : '') + '>' +
-      w.events.map(function(ev){ return '<li class="wp-rail__item">' + wpCard(ev, tone, lang) + '</li>'; }).join('') +
+      w.events.map(function(ev){ return '<li class="wp-rail__item" data-last-day="' + wpEsc((ev.endDateTime || ev.startDateTime).slice(0, 10)) + '">' + wpCard(ev, tone, lang) + '</li>'; }).join('') +
     '</ul></div></div>' +
   '</section></div>';
 }
@@ -318,6 +318,18 @@ var WP_LOCK_MQ = '(min-width:900px) and (hover:hover) and (pointer:fine) and (pr
 var wpPins = [], wpRAF = null, wpBound = false;
 function wpLockOn(){ return window.matchMedia(WP_LOCK_MQ).matches; }
 
+/* how far (px from the rail's start) the current week's row should sit so it opens on today's
+   events (Bethlehem time): the first card still running today or later. 0 for every other week. */
+function wpTodayOffset(pin, rail){
+  if (pin.getAttribute('data-week') !== wpState.now) return 0;
+  var items = rail.querySelectorAll('.wp-rail__item'), today = wcToday(), hit = null;
+  for (var i = 0; i < items.length; i++){ if (items[i].getAttribute('data-last-day') >= today){ hit = items[i]; break; } }
+  if (!hit || hit === items[0]) return 0;
+  var a = items[0].getBoundingClientRect(), b = hit.getBoundingClientRect();
+  var off = getComputedStyle(rail).direction === 'rtl' ? a.right - b.right : b.left - a.left;
+  return Math.max(0, Math.min(rail.scrollWidth - rail.clientWidth, Math.round(off)));
+}
+
 function wpLockSetup(){
   var root = document.getElementById('winter-program');
   if (root) wpPostClear(root);
@@ -328,15 +340,25 @@ function wpLockSetup(){
   root.style.setProperty('--wp-stick', WP_STICK + 'px');
   root.style.setProperty('--wp-stage', stageH + 'px');
   root.querySelectorAll('.wp-pin').forEach(function(pin){
-    var rail = pin.querySelector('.wp-rail');
+    var rail = pin.querySelector('.wp-rail'), wasLocked = rail.classList.contains('wp-locked');
     pin.classList.remove('wp-lock'); pin.style.height = '';
-    rail.classList.remove('wp-locked'); rail.scrollLeft = 0;
-    if (!lock) return;
+    rail.classList.remove('wp-locked');
+    var rtl = getComputedStyle(rail).direction === 'rtl', sign = rtl ? -1 : 1;
+    /* swipe rows: open on today's events once, then leave the row where the visitor puts it
+       (mobile browsers fire resize as the address bar slides) */
+    if (!lock){
+      if ((!rail.wpAimed || wasLocked) && rail.clientWidth){ rail.scrollLeft = 0; rail.scrollLeft = sign * wpTodayOffset(pin, rail); rail.wpAimed = true; }
+      return;
+    }
+    rail.scrollLeft = 0;
     var max = rail.scrollWidth - rail.clientWidth;
     if (max < 24) return;                                              // fits: stays a static row
+    var base = wpTodayOffset(pin, rail);                               // current week starts on today's card
+    if (max - base < 24){ rail.scrollLeft = sign * base; return; }     // the rest fits: no lock needed
     pin.classList.add('wp-lock'); rail.classList.add('wp-locked');
-    pin.style.height = (stageH + max) + 'px';
-    wpPins.push({ pin: pin, rail: rail, max: max, cur: 0, rtl: getComputedStyle(rail).direction === 'rtl', bar: pin.querySelector('.wp-week__progress i') });
+    pin.style.height = (stageH + max - base) + 'px';
+    rail.scrollLeft = sign * base;
+    wpPins.push({ pin: pin, rail: rail, max: max, base: base, cur: base, rtl: rtl, bar: pin.querySelector('.wp-week__progress i') });
   });
   if (!wpBound){
     wpBound = true;
@@ -347,8 +369,8 @@ function wpLockSetup(){
   }
 }
 
-/* progress of a locked pin: 0 until its top reaches the sticky line, 1 after `max` px of scrolling */
-function wpProgress(L){ var top = L.pin.getBoundingClientRect().top; return Math.max(0, Math.min(1, (WP_STICK - top) / L.max)); }
+/* progress of a locked pin: 0 until its top reaches the sticky line, 1 after `max - base` px of scrolling */
+function wpProgress(L){ var top = L.pin.getBoundingClientRect().top; return Math.max(0, Math.min(1, (WP_STICK - top) / (L.max - L.base))); }
 
 function wpTrack(){
   if (wpRAF) return;
@@ -358,7 +380,7 @@ function wpFrame(){
   wpRAF = null;
   var busy = false;
   wpPins.forEach(function(L){
-    var target = wpProgress(L) * L.max;
+    var target = L.base + wpProgress(L) * (L.max - L.base);
     if (Math.abs(target - L.cur) < .6) L.cur = target;
     else { L.cur += (target - L.cur) * .22; busy = true; }               // eased follow: no card is ever skipped
     L.rail.scrollLeft = (L.rtl ? -1 : 1) * L.cur;
@@ -448,14 +470,14 @@ function wpProgramToggle(open){
 }
 
 /* ---------------------------------------------------------------
-   Rail behaviour (per week): prev/next buttons, edge fades, mouse drag.
+   Rail behaviour (per week): prev/next buttons, mouse drag.
    Native scrolling does the rest (trackpad, shift+wheel, touch, arrow
    keys when the rail has focus). All maths is in physical left/right,
    so the same code serves LTR and RTL (where scrollLeft runs 0 … -max).
    --------------------------------------------------------------- */
 var wpRailObserver = 'ResizeObserver' in window ? new ResizeObserver(function(entries){ entries.forEach(function(e){ if (e.target.wpSync) e.target.wpSync(); }); }) : null;
 function wpRail(week){
-  var rail = week.querySelector('.wp-rail'), wrap = week.querySelector('.wp-rail-wrap'), nav = week.querySelector('.wp-rail-nav');
+  var rail = week.querySelector('.wp-rail'), nav = week.querySelector('.wp-rail-nav');
   if (!rail) return;
   var prev = nav && nav.querySelector('.wp-rail-nav__btn--prev'), next = nav && nav.querySelector('.wp-rail-nav__btn--next');
   function rtl(){ return getComputedStyle(rail).direction === 'rtl'; }
@@ -463,8 +485,6 @@ function wpRail(week){
     var max = rail.scrollWidth - rail.clientWidth, pos = Math.min(max, Math.abs(rail.scrollLeft));   // distance from the start edge
     var overflow = max > 2, moreBack = pos > 2, moreFwd = pos < max - 2;
     rail.classList.toggle('wp-is-scrollable', overflow);
-    wrap.toggleAttribute('data-more-left',  overflow && (rtl() ? moreFwd : moreBack));
-    wrap.toggleAttribute('data-more-right', overflow && (rtl() ? moreBack : moreFwd));
     if (nav){ nav.hidden = !overflow; prev.disabled = !moreBack; next.disabled = !moreFwd; }
   }
   function step(dir){
@@ -641,6 +661,7 @@ window.WCWinter = {
     if (!sec) return false;
     var ok = wpRender(lang === 'ar' ? 'ar' : 'en') !== false;
     sec.hidden = !ok;
+    if (ok){ wpLockSetup(); wpTrack(); }                                // measure again now the section is visible
     return ok;
   }
 };
