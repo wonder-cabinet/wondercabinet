@@ -17,7 +17,13 @@
 //        scripts/news-send.mjs, which is the way to call it.
 //   POST /api/news?a=admin         admin only: lists, subscribers, import (lib/news-admin.mjs),
 //        used by the /news-admin page. Never sends email.
-//   POST /api/news?a=ses           Amazon SNS → SES bounces and complaints
+//   GET  /api/news?a=o&s=<id>.<sig>  open tracking: a 1×1 GIF in each issue email;
+//        records the open on that send row (signature = HMAC of the id, so the
+//        address can't be guessed or edited). Always answers with the image.
+//   GET  /api/news?a=c&s=<id>.<sig>&u=<url>  click tracking: links in issue emails
+//        go through here; records the click and redirects (signature covers the
+//        url too, so this can't be used to redirect anywhere else).
+//   POST /api/news?a=ses           Amazon SNS → SES deliveries, bounces and complaints
 //        (signature-checked; only NEWS_SNS_TOPIC_ARN). Hard bounces and spam
 //        complaints take the subscriber off the list. See lib/news-sns.mjs.
 //
@@ -25,7 +31,7 @@
 // (functions subscribe / confirm / unsubscribe — see supabase/newsletter/).
 // Mail: lib/news-mail.mjs (NEWS_MAIL_PROVIDER=log|ses|resend; default log).
 
-import { timingSafeEqual } from "node:crypto";
+import { timingSafeEqual, createHmac } from "node:crypto";
 import { rpc, insert, select } from "../lib/news-db.mjs";
 import { sendMail, sendMany, mailProvider, sendRate } from "../lib/news-mail.mjs";
 import { welcomeEmail, issueEmail, page } from "../lib/news-templates.mjs";
@@ -112,11 +118,18 @@ async function confirm(req, res, token) {
   }
 }
 
+// ?s=<send id>.<sig> on an issue email's unsubscribe link says which email it came from
+const unsubSend = (req) => {
+  const [id, sig] = String((req.query || {}).s || "").split(".");
+  return /^\d{1,15}$/.test(id) && sigOk("unsub", id, sig) ? `${id}.${sig}` : "";
+};
+
 function unsubAsk(req, res, token, lang) {
+  const s = unsubSend(req);
   return sendPage(res, 200, page({
     key: "unsubAsk",
     lang,
-    form: { action: `/api/news?a=unsub&t=${token}` + (lang !== "both" ? `&l=${lang}` : "") },
+    form: { action: `/api/news?a=unsub&t=${token}` + (lang !== "both" ? `&l=${lang}` : "") + (s ? `&s=${s}` : "") },
   }));
 }
 
@@ -124,6 +137,8 @@ async function unsubscribe(req, res, token) {
   try {
     const r = await rpc("unsubscribe", { p_token: token });
     if (r.result !== "unsubscribed") return sendPage(res, 404, page({ key: "invalid", lang: "both" }));
+    const s = unsubSend(req);
+    if (s) { try { await rpc("record_unsub", { p_send_id: Number(s.split(".")[0]) }); } catch (err) { console.error("[news] record_unsub failed", err.message); } }
     return sendPage(res, 200, page({ key: "unsubscribed", lang: r.lang || "both" }));
   } catch (err) {
     console.error("[news] unsubscribe failed", err);
@@ -159,7 +174,55 @@ function isAdmin(req) {
   return timingSafeEqual(Buffer.from(got), Buffer.from(want));
 }
 
-const unsubLink = (base, token, lang) => `${base}/api/news?a=unsub&t=${token}&l=${lang}`;
+// ── open tracking ───────────────────────────────────────────────────────
+// short HMAC signatures so tracking links can't be forged or turned into open redirects
+const sign = (purpose, data) => createHmac("sha256", `${process.env.NEWS_ADMIN_TOKEN || ""}:${purpose}`).update(String(data)).digest("base64url").slice(0, 16);
+const sigOk = (purpose, data, sig) => {
+  const want = Buffer.from(sign(purpose, data)), got = Buffer.from(String(sig || ""));
+  return got.length === want.length && timingSafeEqual(got, want);
+};
+const openSig = (id) => sign("open", id);
+const openPixel = (base, sendId) =>
+  `<img src="${base}/api/news?a=o&amp;s=${sendId}.${openSig(sendId)}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0;" />`;
+const withPixel = (html, base, sendId) => html.replace(/<\/body>/i, `${openPixel(base, sendId)}</body>`);
+// every http(s) link in an issue email goes through ?a=c, except the unsubscribe link
+const unesc = (v) => v.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+const clickUrl = (base, sendId, url) => `${base}/api/news?a=c&s=${sendId}.${sign("click", `${sendId}|${url}`)}&u=${encodeURIComponent(url)}`;
+const withClicks = (html, base, sendId) =>
+  html.replace(/(<a\b[^>]*?\shref=")(https?:\/\/[^"]+)(")/gi, (m, a, href, b) => {
+    const url = unesc(href);
+    if (/\/api\/news\?a=unsub/.test(url)) return m;
+    return `${a}${clickUrl(base, sendId, url).replace(/&/g, "&amp;")}${b}`;
+  });
+export const withTracking = (html, base, sendId) => withClicks(withPixel(html, base, sendId), base, sendId);
+
+async function trackClick(req, res) {
+  const q = req.query || {};
+  const [id, sig] = String(q.s || "").split(".");
+  const url = String(q.u || "");
+  let ok = /^\d{1,15}$/.test(id) && /^https?:\/\//i.test(url) && sigOk("click", `${id}|${url}`, sig);
+  if (ok) {
+    try { await rpc("record_click", { p_send_id: Number(id), p_url: url }); } catch (err) { console.error("[news] record_click failed", err.message); }
+  }
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Location", ok ? url : "https://wondercabinet.space");
+  return res.status(302).end();
+}
+
+const GIF = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
+
+async function trackOpen(req, res) {
+  const [id, sig] = String((req.query || {}).s || "").split(".");
+  if (/^\d{1,15}$/.test(id) && sigOk("open", id, sig)) {
+    try { await rpc("record_open", { p_send_id: Number(id) }); } catch (err) { console.error("[news] record_open failed", err.message); }
+  }
+  res.setHeader("Content-Type", "image/gif");
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+  return res.status(200).send(GIF);
+}
+
+const unsubLink = (base, token, lang, sendId) =>
+  `${base}/api/news?a=unsub&t=${token}&l=${lang}` + (sendId ? `&s=${sendId}.${sign("unsub", sendId)}` : "");
 const listHeaders = (unsubUrl) => ({
   "List-Unsubscribe": `<${unsubUrl}>`,
   "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
@@ -225,9 +288,9 @@ async function sendIssue(req, res) {
       const rows = await rpc("claim_sends", { p_issue_id: id, p_limit: chunk });
       if (!rows.length) break;
       const msgs = rows.map((r) => {
-        const unsubUrl = unsubLink(base, r.unsubscribe_token, r.lang);
+        const unsubUrl = unsubLink(base, r.unsubscribe_token, r.lang, r.send_id);
         const mail = issueEmail({ issue, lang: r.lang, unsubUrl });
-        return { to: r.email, subject: mail.subject, html: mail.html, text: mail.text, headers: listHeaders(unsubUrl) };
+        return { to: r.email, subject: mail.subject, html: withTracking(mail.html, base, r.send_id), text: mail.text, headers: listHeaders(unsubUrl) };
       });
       const results = await sendMany(msgs);
       results.forEach((r) => (r.ok ? sent++ : failed++));
@@ -288,6 +351,9 @@ export default async function handler(req, res) {
     if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
     return subscribe(req, res);
   }
+
+  if (action === "o") return trackOpen(req, res);
+  if (action === "c") return trackClick(req, res);
 
   if (action === "ses") {
     if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });

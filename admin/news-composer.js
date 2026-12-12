@@ -80,6 +80,10 @@ const PALETTES = [
 
 // ── state ───────────────────────────────────────────────────────────────
 let lists = [];
+// the lists an email goes to ([] = everyone who is subscribed)
+const listIdsOf = (x) => (x && Array.isArray(x.list_ids) && x.list_ids.length ? x.list_ids : x && x.list_id ? [x.list_id] : []);
+const listNameOf = (id) => (lists.find((l) => l.id === id) || {}).name || "a deleted list";
+const audienceLabel = (x) => { const ids = listIdsOf(x); return ids.length ? ids.map(listNameOf).join(", ") : "Everyone"; };
 let issue = null;        // the issue being edited (server row + local edits)
 let lang = "en";
 let sel = -1;            // selected block index
@@ -124,19 +128,20 @@ async function loadList() {
 }
 
 function renderList(rows) {
-  const listName = (id) => (id ? (lists.find((l) => l.id === id) || {}).name || "a list" : "Everyone");
   pane().innerHTML = `<div class="em-head"><h1>Emails</h1><button class="b" id="emNew">New email</button></div>
     ${rows.length ? `<table><thead><tr><th>Email</th><th>Status</th><th>To</th><th>Edited</th><th></th></tr></thead><tbody>
     ${rows.map((r) => `<tr>
       <td><a href="#" data-open="${r.id}" class="em-title">${esc(r.title || "Untitled email")}</a><div class="em-sub muted">${esc(r.subject_en || "No subject yet")}${r.subject_ar ? ` · <span dir="rtl">${esc(r.subject_ar)}</span>` : ""}</div></td>
       <td><span class="pill st-${r.status}">${r.status}</span>${r.sent_at ? `<div class="muted em-sub">${new Date(r.sent_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</div>` : ""}</td>
-      <td>${esc(listName(r.list_id))}</td>
+      <td>${esc(audienceLabel(r))}</td>
       <td class="muted">${new Date(r.updated_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</td>
-      <td class="em-actions"><button class="b ghost" data-open="${r.id}">${r.status === "draft" ? "Edit" : "View"}</button><button class="b ghost" data-dup="${r.id}">Duplicate</button>${r.status === "draft" ? `<button class="b ghost" data-delete="${r.id}">Delete</button>` : ""}</td>
+      <td class="em-actions">${r.status !== "draft" ? `<button class="b" data-report="${r.id}">Report</button>` : ""}<button class="b ghost" data-open="${r.id}">${r.status === "draft" ? "Edit" : "View"}</button><button class="b ghost" data-dup="${r.id}">Duplicate</button>${r.status === "draft" ? `<button class="b ghost" data-delete="${r.id}">Delete</button>` : ""}</td>
     </tr>`).join("")}</tbody></table>`
     : `<div class="note">No emails yet. Press <b>New email</b> to write the first one. Nothing is sent until you press Send and confirm.</div>`}`;
   $("#emNew").onclick = newEmail;
   pane().onclick = async (e) => {
+    const rp = e.target.closest("[data-report]");
+    if (rp) return showReport(rp.dataset.report);
     const o = e.target.closest("[data-open]"), d = e.target.closest("[data-dup]"), x = e.target.closest("[data-delete]");
     if (o) { e.preventDefault(); openEmail(o.dataset.open); }
     if (d) { const r = await admin("issue_duplicate", { id: d.dataset.dup }); toast("Copied. Opening the copy."); openEmail(r.id); }
@@ -146,6 +151,96 @@ function renderList(rows) {
       await admin("issue_delete", { id: r.id }); toast("Draft deleted."); loadList();
     }
   };
+}
+
+// ── report: who it went to, who opened it ───────────────────────────────
+const when = (t) => (t ? new Date(t).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
+const STATUS_LABEL = { sent: "sent", failed: "failed", unknown: "not sure", queued: "waiting", sending: "sending now", skipped: "skipped (unsubscribed)", bounced: "bounced", complained: "spam complaint" };
+
+async function showReport(id) {
+  if ($("#composer") && !$("#composer").classList.contains("hide")) closeComposer(true);
+  if (!lists.length) { try { lists = await admin("lists"); } catch {} }
+  pane().innerHTML = `<p class="muted">Loading report…</p>`;
+  let r;
+  try { r = await admin("issue_report", { id }); } catch (e) { pane().innerHTML = `<p class="warn">${esc(e.message)}</p>`; return; }
+  const rows = r.rows, p = r.progress || {}, c = p.counts || {};
+  const n = (k) => Number(c[k] || 0);
+  const delivered = n("sent");
+  const opened = rows.filter((x) => x.opened_at).length;
+  const clicked = rows.filter((x) => x.first_click_at).length;
+  const unsubs = rows.filter((x) => x.unsubscribed_at).length;
+  const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : "–");
+  const listName = audienceLabel(r.issue);
+  let filter = "all", q = "";
+  pane().innerHTML = `
+    <div class="em-head"><div><a href="#" id="rpBack">← Emails</a><h1 style="margin-top:8px">${esc(r.issue.title || "Untitled email")}</h1>
+      <div class="muted">${esc(r.issue.subject_en || "")} · to ${esc(listName)} · <span class="pill st-${r.issue.status}">${p.unknown ? "interrupted" : r.issue.status}</span>${r.issue.sent_at ? ` · finished ${when(r.issue.sent_at)}` : ""}</div></div>
+      <div class="row"><button class="b ghost" id="rpRefresh">Refresh</button><button class="b ghost" id="rpCsv">Download CSV</button><button class="b ghost" id="rpOpen">View email</button></div></div>
+    <div class="cards">
+      <div class="card"><div class="n">${fmt(rows.length)}</div><div class="l">Recipients</div></div>
+      <div class="card"><div class="n">${fmt(delivered)}</div><div class="l">Sent</div></div>
+      <div class="card"><div class="n">${r.opens_tracked ? fmt(opened) : "–"}</div><div class="l">Opened ${r.opens_tracked && delivered ? `(${pct(opened, delivered)})` : ""}</div></div>
+      ${r.clicks_tracked ? `<div class="card"><div class="n">${fmt(clicked)}</div><div class="l">Clicked a link ${delivered ? `(${pct(clicked, delivered)})` : ""}</div></div>
+      <div class="card"><div class="n">${fmt(unsubs)}</div><div class="l">Unsubscribed</div></div>` : ""}
+      <div class="card"><div class="n">${fmt(n("failed") + n("bounced"))}</div><div class="l">Failed / bounced</div></div>
+      ${n("unknown") ? `<div class="card"><div class="n">${fmt(n("unknown"))}</div><div class="l">Not sure</div></div>` : ""}
+      ${n("queued") + n("sending") ? `<div class="card"><div class="n">${fmt(n("queued") + n("sending"))}</div><div class="l">Still to send</div></div>` : ""}
+    </div>
+    ${(r.links || []).length ? `<h2>Links people clicked</h2><table class="rp-links"><thead><tr><th>Link</th><th>People</th><th>Clicks</th></tr></thead><tbody>
+      ${r.links.map((l) => `<tr><td><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.url.replace(/^https?:\/\//, ""))}</a></td><td>${fmt(l.people)}</td><td>${fmt(l.clicks)}</td></tr>`).join("")}</tbody></table>` : ""}
+    <div id="rpUnknown"></div>
+    <div class="row" style="margin-top:20px">
+      <div class="seg" id="rpFilter">${[["all", "All"], ["sent", "Sent"], ["opened", "Opened"], ["notopened", "Not opened"], ...(r.clicks_tracked ? [["clicked", "Clicked"], ["unsub", "Unsubscribed"]] : []), ["failed", "Failed"], ["unknown", "Not sure"], ["queued", "Still to send"]].map(([k, l]) => `<button data-f="${k}" class="${k === "all" ? "on" : ""}">${l}</button>`).join("")}</div>
+      <input type="search" id="rpQ" placeholder="Search email or name" size="26">
+    </div>
+    <table><thead><tr><th>Email</th><th>Name</th><th>Lang</th><th>Status</th><th>Sent</th><th>Opened</th><th>Opens</th>${r.clicks_tracked ? "<th>Clicks</th>" : ""}</tr></thead><tbody id="rpRows"></tbody></table>
+    <p class="muted" style="font-size:13px;margin-top:16px">${r.opens_tracked ? "Opens are counted when the email's images load. Some apps block images, so real opens are higher; Apple Mail loads images for privacy, which can count an open the reader didn't make. Emails sent before open tracking started show no opens." : "Open tracking isn't switched on in the database yet."}</p>`;
+  const draw = () => {
+    const ql = q.toLowerCase();
+    const shown = rows.filter((x) => {
+      if (ql && !(`${x.email} ${x.name || ""}`.toLowerCase().includes(ql))) return false;
+      if (filter === "all") return true;
+      if (filter === "opened") return !!x.opened_at;
+      if (filter === "clicked") return !!x.first_click_at;
+      if (filter === "unsub") return !!x.unsubscribed_at;
+      if (filter === "notopened") return x.status === "sent" && !x.opened_at;
+      if (filter === "failed") return ["failed", "bounced", "complained"].includes(x.status);
+      if (filter === "queued") return ["queued", "sending"].includes(x.status);
+      return x.status === filter;
+    });
+    $("#rpRows").innerHTML = shown.map((x) => `<tr>
+      <td>${esc(x.email)}</td><td>${esc(x.name || "")}</td><td>${esc(x.lang || "")}</td>
+      <td><span class="pill ${x.status === "sent" ? "st-active" : ["failed", "bounced", "complained", "unknown"].includes(x.status) ? "st-bounced" : ""}" title="${esc(x.error || "")}">${esc(STATUS_LABEL[x.status] || x.status)}</span></td>
+      <td class="muted">${when(x.sent_at)}</td><td>${x.opened_at ? when(x.opened_at) : `<span class="muted">${x.status === "sent" ? "not yet" : ""}</span>`}</td><td>${x.open_count || ""}</td>${r.clicks_tracked ? `<td>${x.click_count || ""}${x.unsubscribed_at ? ` <span class="pill st-bounced">unsubscribed</span>` : ""}</td>` : ""}</tr>`).join("")
+      || `<tr><td colspan="8" class="muted">Nobody here.</td></tr>`;
+  };
+  draw();
+  $("#rpFilter").onclick = (e) => { const b = e.target.closest("[data-f]"); if (!b) return; filter = b.dataset.f; $$("#rpFilter button").forEach((x) => x.classList.toggle("on", x === b)); draw(); };
+  $("#rpQ").oninput = (e) => { q = e.target.value; draw(); };
+  $("#rpBack").onclick = (e) => { e.preventDefault(); loadList(); };
+  $("#rpRefresh").onclick = () => showReport(id);
+  $("#rpOpen").onclick = () => openEmail(id);
+  $("#rpCsv").onclick = () => {
+    const qq = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const csv = ["email,name,lang,status,sent_at,opened_at,opens,first_click_at,clicks,unsubscribed_at,error", ...rows.map((x) => [x.email, x.name, x.lang, STATUS_LABEL[x.status] || x.status, x.sent_at, x.opened_at, x.open_count, x.first_click_at, x.click_count, x.unsubscribed_at, x.error].map(qq).join(","))].join("\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    a.download = `wondercabinet-email-report-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+  };
+  if (p.unknown) {
+    $("#rpUnknown").innerHTML = `<div class="cm-banner warn" style="margin-top:16px">
+      <b>${fmt(p.unknown)} ${p.unknown === 1 ? "person" : "people"}: not sure if it was delivered.</b> The send was cut off before their result was saved, so it may or may not have reached them. That's why this email still says it's sending. Choose what to do; nobody is emailed until you do.
+      <div class="row" style="margin-top:10px"><button class="b ghost" data-resolve="mark_sent">Count them as sent (send nothing)</button><button class="b ghost" data-resolve="resend">Send to them again (some may get it twice)</button></div></div>`;
+    $("#rpUnknown").onclick = async (e) => {
+      const b = e.target.closest("[data-resolve]"); if (!b) return;
+      if (b.dataset.resolve === "resend" && !confirm(`Put these ${p.unknown} people back in the queue? You'll then press Send in the email to send to them, and anyone who already got it will get it twice.`)) return;
+      b.disabled = true;
+      try {
+        const out = await sendApi({ issue: id, mode: "resolve", confirm: id, action: b.dataset.resolve });
+        toast(b.dataset.resolve === "resend" ? `${fmt(out.changed)} back in the queue. Open the email and press Send.` : `${fmt(out.changed)} counted as sent.`);
+        showReport(id);
+      } catch (err) { toast(err.message); b.disabled = false; }
+    };
+  }
 }
 
 function newEmail() {
@@ -187,14 +282,14 @@ async function openEmail(id, row) {
   renderAll();
 }
 
-function closeComposer() {
+function closeComposer(quiet) {
   if (dirty) save();
   $("#composer").classList.add("hide");
   $("#composer").innerHTML = "";
   document.body.style.overflow = "";
   history.replaceState(null, "", location.pathname);
   issue = null;
-  loadList();
+  if (!quiet) loadList();
 }
 
 function buildShell() {
@@ -209,6 +304,7 @@ function buildShell() {
     <button class="ibtn" id="cmUndo" title="Undo (Ctrl+Z)">↶</button><button class="ibtn" id="cmRedo" title="Redo (Ctrl+Shift+Z)">↷</button>
     <div class="seg" id="cmLang"><button data-l="en">English</button><button data-l="ar">العربية</button></div>
     <button class="b ghost only-narrow" id="cmFlip">Preview</button>
+    <button class="b ghost hide" id="cmReport">Report</button>
     <button class="b ghost" id="cmTest">Send a test</button>
     <button class="b" id="cmSend">Send…</button>
   </div>
@@ -239,6 +335,7 @@ function buildShell() {
   $("#cmDev").onclick = (e) => { const b = e.target.closest("[data-d]"); if (b) { device = b.dataset.d; renderPreview(true); } };
   $("#cmFlip").onclick = () => { const b = $("#cmBody"); b.classList.toggle("show-preview"); $("#cmFlip").textContent = b.classList.contains("show-preview") ? "Edit" : "Preview"; };
   $("#cmTest").onclick = testModal;
+  $("#cmReport").onclick = () => showReport(issue.id);
   $("#cmLangs").onchange = (e) => setLangs(e.target.value);
   $("#cmSend").onclick = sendModal;
 }
@@ -252,6 +349,7 @@ function renderAll() {
   renderEditor();
   renderPreview(true);
   renderSaved();
+  $("#cmReport").classList.toggle("hide", issue.status === "draft");
   $("#cmSend").textContent = issue.status === "sending" ? "Continue sending…" : "Send…";
   $("#cmSend").disabled = issue.status === "sent" || issue.status === "cancelled";
 }
@@ -754,8 +852,10 @@ function renderDesign(ed) {
 function renderSettings(ed) {
   const ro = readOnly();
   const w = h(`<div>
-    <div class="cm-field"><label>Send to</label><select id="stList"><option value="">Everyone who is subscribed</option>${lists.map((l) => `<option value="${l.id}">${esc(l.name)} (${fmt(l.active)} active)</option>`).join("")}</select>
-      <div class="hint">Unsubscribed, bounced and spam-complaint addresses are always left out.</div></div>
+    <div class="cm-field"><label>Send to</label><div class="cm-lists" id="stList">
+      <label class="row"><input type="checkbox" value=""> <b>Everyone who is subscribed</b></label>
+      ${lists.map((l) => `<label class="row"><input type="checkbox" value="${l.id}"> ${esc(l.name)} <span class="muted">(${fmt(l.active)} active)</span></label>`).join("")}</div>
+      <div class="hint">Pick one or more lists. Someone on more than one of them gets the email once. Unsubscribed, bounced and spam-complaint addresses are always left out.</div></div>
     <h2>Languages</h2>
     <label class="row" style="margin-bottom:6px"><input type="radio" name="stLangs" value="own"> Each person gets the email in their own language</label>
     <label class="row" style="margin-bottom:6px"><input type="radio" name="stLangs" value="both"> Everyone gets one email with both languages</label>
@@ -768,7 +868,9 @@ function renderSettings(ed) {
     <tr><td>Created</td><td>${new Date(issue.created_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</td></tr>
     <tr><td>Email id</td><td><code style="font-size:12px">${issue.id}</code></td></tr></table>
   </div>`);
-  const ls = $("#stList", w); ls.value = issue.list_id || ""; ls.disabled = ro;
+  const ls = $("#stList", w);
+  const showLists = () => { const ids = listIdsOf(issue); $$("input", ls).forEach((c) => { c.checked = c.value ? ids.includes(c.value) : !ids.length; c.disabled = ro; }); };
+  showLists();
   const dz = design();
   $$('[name="stLangs"]', w).forEach((r) => { r.checked = r.value === dz.langs; r.disabled = ro; r.onchange = () => setLangs(r.value); });
   $("#stOrder", w).value = dz.order; $("#stOrder", w).disabled = ro;
@@ -777,7 +879,12 @@ function renderSettings(ed) {
   $("#stLangNote", w).textContent = dz.langs === "both"
     ? "Write the English and Arabic versions separately (switch with English / العربية at the top). Everyone gets both, one after the other, with both subject lines joined by “·”."
     : "If the Arabic version has no subject or no content, Arabic subscribers get the English one.";
-  ls.onchange = () => { issue.list_id = ls.value || null; changed(false); };
+  ls.onchange = (e) => {
+    const c = e.target;
+    issue.list_ids = c.value ? $$("input", ls).filter((x) => x.value && x.checked).map((x) => x.value) : [];
+    issue.list_id = issue.list_ids[0] || null;
+    showLists(); changed(false);
+  };
   $("#stCopy", w).disabled = $("#stClear", w).disabled = ro;
   $("#stCopy", w).onclick = () => { if (!confirm("Replace the whole Arabic version with a copy of the English one?")) return; snapshot(); issue.body_ar = clone(issue.body_en); changed(); lang = "ar"; tab = "content"; renderAll(); };
   $("#stClear", w).onclick = () => { if (!confirm("Remove the Arabic version? Arabic subscribers will get the English email.")) return; snapshot(); issue.body_ar = []; issue.subject_ar = ""; issue.preheader_ar = ""; changed(); renderAll(); };
@@ -833,8 +940,8 @@ function snapshot() {
   if (!baseline || undo[undo.length - 1] === baseline) return;
   undo.push(baseline); if (undo.length > 100) undo.shift(); redo = [];
 }
-const FIELDS = ["title", "subject_en", "subject_ar", "preheader_en", "preheader_ar", "body_en", "body_ar", "list_id"];
-const pick = (x) => Object.fromEntries(FIELDS.map((k) => [k, x[k] ?? null]));
+const FIELDS = ["title", "subject_en", "subject_ar", "preheader_en", "preheader_ar", "body_en", "body_ar", "list_ids"];
+const pick = (x) => ({ ...Object.fromEntries(FIELDS.map((k) => [k, x[k] ?? null])), list_ids: listIdsOf(x) });
 function restore(from, to) {
   if (!from.length || readOnly()) return;
   to.push(JSON.stringify(pick(issue)));
@@ -927,14 +1034,14 @@ async function sendModal() {
   const m = modal(`<h2>${issue.status === "sending" ? "Continue sending" : "Send this email"}</h2><div id="sBody" class="muted">Checking the audience…</div>`);
   let st;
   try { st = await sendApi({ issue: issue.id, mode: "status" }); } catch (e) { $("#sBody", m).innerHTML = `<p class="warn">${esc(e.message)}</p><div class="btns"><button class="b ghost" data-close>Close</button></div>`; return; }
-  const a = st.audience || {}, list = issue.list_id ? (lists.find((l) => l.id === issue.list_id) || {}).name : null;
+  const a = st.audience || {}, chosen = listIdsOf(issue).map(listNameOf);
   const hasAr = (issue.body_ar || []).some((b) => b.type !== "style") && issue.subject_ar;
   const total = Number(a.total || 0);
   $("#sBody", m).classList.remove("muted");
   $("#sBody", m).innerHTML = `
     <table class="summary">
       <tr><td>Subject</td><td><b>${esc(issue.subject_en || "")}</b>${hasAr ? `<br><span dir="rtl">${esc(issue.subject_ar)}</span>` : ""}</td></tr>
-      <tr><td>To</td><td>${list ? `The list <b>${esc(list)}</b>` : "<b>Everyone</b> who is subscribed"}</td></tr>
+      <tr><td>To</td><td>${chosen.length > 1 ? `The lists ${chosen.map((n) => `<b>${esc(n)}</b>`).join(", ")} <span class="muted">(people on more than one get it once)</span>` : chosen.length ? `The list <b>${esc(chosen[0])}</b>` : "<b>Everyone</b> who is subscribed"}</td></tr>
       <tr><td>People</td><td><b>${fmt(total)}</b> ${bilingual() && hasArContent() ? "— everyone gets one email with English and Arabic" : `(${fmt(a.en)} English, ${fmt(a.ar)} Arabic${!hasAr && a.ar ? " — they'll get English" : ""})`}</td></tr>
       ${st.progress && st.progress.counts && Object.keys(st.progress.counts).length ? `<tr><td>So far</td><td>${Object.entries(st.progress.counts).map(([k, v]) => `${fmt(v)} ${k}`).join(" · ")}</td></tr>` : ""}
     </table>
@@ -1005,10 +1112,89 @@ async function sendModal() {
   };
 }
 
+// ── analytics tab ───────────────────────────────────────────────────────
+const apane = () => $("#analyticsPane");
+const rate = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : null);
+const rateTxt = (a, b) => { const r = rate(a, b); return r == null ? "–" : `${r}%`; };
+
+function growthChart(g) {
+  if (!g.length) return "";
+  const W = 900, H = 220, pl = 44, pr = 12, pt = 12, pb = 26;
+  const iw = W - pl - pr, ih = H - pt - pb;
+  const maxT = Math.max(1, ...g.map((x) => x.total));
+  const maxB = Math.max(1, ...g.map((x) => Math.max(x.joined, x.unsubscribed + x.bounced)));
+  const step = iw / g.length, bw = Math.max(3, step * 0.32);
+  const y = (v) => pt + ih - (v / maxT) * ih;
+  const yb = (v) => (v / maxB) * (ih * 0.35);
+  const line = g.map((x, i) => `${i ? "L" : "M"}${(pl + step * i + step / 2).toFixed(1)},${y(x.total).toFixed(1)}`).join("");
+  const ticks = [0, Math.round(maxT / 2), maxT];
+  const lab = (d) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  return `<div class="an-legend"><span><i style="background:var(--ink)"></i>Subscribed (total)</span><span><i style="background:var(--ink);opacity:.35"></i>Joined that week</span><span><i style="background:var(--warn)"></i>Left that week</span></div>
+  <svg class="an-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Subscribers by week">
+    ${ticks.map((t) => `<line x1="${pl}" x2="${W - pr}" y1="${y(t)}" y2="${y(t)}" stroke="currentColor" stroke-opacity=".12"/><text x="${pl - 6}" y="${y(t) + 4}" text-anchor="end">${fmt(t)}</text>`).join("")}
+    ${g.map((x, i) => { const cx = pl + step * i + step / 2; const base = pt + ih;
+      return `<g><title>Week of ${lab(x.week)}: ${fmt(x.total)} subscribed, ${fmt(x.joined)} joined, ${fmt(x.unsubscribed)} unsubscribed, ${fmt(x.bounced)} bounced</title>
+        <rect x="${cx - bw - 1}" y="${base - yb(x.joined)}" width="${bw}" height="${yb(x.joined)}" fill="var(--ink)" opacity=".35"/>
+        <rect x="${cx + 1}" y="${base - yb(x.unsubscribed + x.bounced)}" width="${bw}" height="${yb(x.unsubscribed + x.bounced)}" fill="var(--warn)"/>
+        <rect x="${cx - step / 2}" y="${pt}" width="${step}" height="${ih}" fill="transparent"/></g>`; }).join("")}
+    <path d="${line}" fill="none" stroke="var(--ink)" stroke-width="2"/>
+    ${g.map((x, i) => ((i % 4 === 0 && g.length - 1 - i >= 2) || i === g.length - 1 ? `<text x="${pl + step * i + step / 2}" y="${H - 8}" text-anchor="middle">${lab(x.week)}</text>` : "")).join("")}
+  </svg>`;
+}
+
+async function loadAnalytics() {
+  apane().innerHTML = `<h1>Analytics</h1><p class="muted">Loading…</p>`;
+  let a;
+  try {
+    const [res, ls] = await Promise.all([admin("analytics"), lists.length ? lists : admin("lists")]);
+    a = res; lists = ls;
+  } catch (e) { apane().innerHTML = `<h1>Analytics</h1><p class="warn">${esc(e.message)}</p>`; return; }
+  const issues = a.issues || [], sub = a.subscribers || {};
+  const sum = (k) => issues.reduce((t, x) => t + Number(x[k] || 0), 0);
+  const tracked = issues.filter((x) => x.opened || x.clicked); // emails sent with tracking on
+  const tSent = tracked.reduce((t, x) => t + Number(x.sent), 0);
+  const anyDelivered = issues.some((x) => x.delivered);
+  apane().innerHTML = `
+    <div class="em-head"><h1>Analytics</h1><button class="b ghost" id="anRefresh">Refresh</button></div>
+    <div class="cards">
+      <div class="card"><div class="n">${fmt(sub.active)}</div><div class="l">Subscribed now</div></div>
+      <div class="card"><div class="n">${fmt(sub.joined_30d)}</div><div class="l">Joined, last 30 days</div></div>
+      <div class="card"><div class="n">${fmt(sub.left_30d)}</div><div class="l">Left, last 30 days</div></div>
+      <div class="card"><div class="n">${fmt(issues.length)}</div><div class="l">Emails sent</div></div>
+      <div class="card"><div class="n">${tracked.length ? rateTxt(tracked.reduce((t, x) => t + Number(x.opened), 0), tSent) : "–"}</div><div class="l">Average open rate</div></div>
+      <div class="card"><div class="n">${tracked.length ? rateTxt(tracked.reduce((t, x) => t + Number(x.clicked), 0), tSent) : "–"}</div><div class="l">Average click rate</div></div>
+    </div>
+    <h2>Subscribers, last 26 weeks</h2>
+    ${growthChart(a.growth || [])}
+    <p class="muted" style="font-size:13px;margin-top:0">${fmt(sub.unsubscribed)} unsubscribed and ${fmt(Number(sub.bounced || 0) + Number(sub.complained || 0))} bounced or marked as spam since the start.</p>
+    <h2>Every email</h2>
+    ${issues.length ? `<table><thead><tr><th>Email</th><th class="num">Sent</th>${anyDelivered ? `<th class="num">Delivered</th>` : ""}<th>Opened</th><th>Clicked</th><th class="num">Bounced</th><th class="num">Unsubscribed</th><th></th></tr></thead><tbody>
+    ${issues.map((x) => { const on = x.opened || x.clicked; const o = on ? rate(x.opened, x.sent) : null, c = on ? rate(x.clicked, x.sent) : null;
+      return `<tr>
+      <td><b>${esc(x.title || x.subject_en || "Untitled email")}</b><div class="muted em-sub">${x.sent_at ? when(x.sent_at) : esc(x.status)} · to ${esc(audienceLabel(x))}</div></td>
+      <td class="num">${fmt(x.sent)}</td>
+      ${anyDelivered ? `<td class="num">${fmt(x.delivered)}</td>` : ""}
+      <td>${o == null ? "–" : `<span class="an-bar" style="width:${Math.round(o * 0.8)}px"></span>${o}% <span class="muted">(${fmt(x.opened)})</span>`}</td>
+      <td>${c == null ? "–" : `<span class="an-bar" style="width:${Math.round(c * 0.8)}px"></span>${c}% <span class="muted">(${fmt(x.clicked)})</span>`}</td>
+      <td class="num">${fmt(Number(x.bounced) + Number(x.complained) + Number(x.failed))}</td>
+      <td class="num">${fmt(x.unsubscribed)}</td>
+      <td class="em-actions"><button class="b ghost" data-anreport="${x.id}">Report</button></td></tr>`; }).join("")}</tbody></table>`
+    : `<p class="muted">No emails have been sent yet.</p>`}
+    <p class="muted" style="font-size:13px;margin-top:16px">Rates are out of the people each email was sent to. Opens are counted when images load: some apps block them (so real opens are higher) and Apple Mail loads them for privacy (which can count an open nobody made). A click on a link also counts as an open. Emails sent before tracking started show no opens or clicks. ${anyDelivered ? "" : "Delivered and bounced counts fill in once Amazon SES reports back to the site."}</p>`;
+  $("#anRefresh").onclick = loadAnalytics;
+  apane().onclick = (e) => {
+    const b = e.target.closest("[data-anreport]"); if (!b) return;
+    skipList = true; document.querySelector('nav button[data-tab="emails"]').click(); skipList = false;
+    showReport(b.dataset.anreport);
+  };
+}
+
 // ── wiring into the admin page ──────────────────────────────────────────
+let skipList = false;
 document.addEventListener("click", (e) => {
   const t = e.target.closest('nav button[data-tab="emails"]');
-  if (t) loadList();
+  if (t && !skipList) loadList();
+  if (e.target.closest('nav button[data-tab="analytics"]')) loadAnalytics();
 });
 // reopen the email in the address bar after a reload (once logged in)
 const m = location.hash.match(/^#email=([0-9a-f-]{36})$/i);
