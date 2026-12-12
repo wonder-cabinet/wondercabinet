@@ -36,13 +36,13 @@ const sendApi = (args) => call("/api/news?a=send", args);
 
 // ── blocks ──────────────────────────────────────────────────────────────
 const TYPES = {
-  heading: { label: "Heading", make: () => ({ type: "heading", text: "", level: 2, align: "" }) },
-  rich: { label: "Text", make: () => ({ type: "rich", html: "<p></p>" }) },
-  image: { label: "Image", make: () => ({ type: "image", src: "", alt: "", href: "", width: 100, align: "center" }) },
-  button: { label: "Button", make: () => ({ type: "button", text: "Read more", href: "https://wondercabinet.space", align: "" }) },
-  event: { label: "Event", make: () => ({ type: "event", title: "", when: "", where: "Wonder Cabinet, Bethlehem", href: "" }) },
-  divider: { label: "Divider", make: () => ({ type: "divider", thickness: 1, style: "solid" }) },
-  spacer: { label: "Spacer", make: () => ({ type: "spacer", height: 32 }) },
+  heading: { label: "Heading", desc: "A title or section heading", make: () => ({ type: "heading", text: "", level: 2, align: "" }) },
+  rich: { label: "Text", desc: "Paragraphs, links and lists", make: () => ({ type: "rich", html: "<p></p>" }) },
+  image: { label: "Image", desc: "A photo or poster, can link", make: () => ({ type: "image", src: "", alt: "", href: "", width: 100, align: "center" }) },
+  button: { label: "Button", desc: "A link people can tap", make: () => ({ type: "button", text: "Read more", href: "https://wondercabinet.space", align: "" }) },
+  event: { label: "Event", desc: "Title, date and place", make: () => ({ type: "event", title: "", when: "", where: "Wonder Cabinet, Bethlehem", href: "" }) },
+  divider: { label: "Divider", desc: "A line between sections", make: () => ({ type: "divider", thickness: 1, style: "solid" }) },
+  spacer: { label: "Spacer", desc: "Empty space", make: () => ({ type: "spacer", height: 32 }) },
   text: { label: "Plain text", make: () => ({ type: "text", text: "" }), hidden: true },
 };
 
@@ -408,30 +408,90 @@ function renderContent(ed) {
     if (!ro) cv.append(addRow(i));
     cv.append(blockEl(b, i, ro));
   });
+  if (!ro && items.length) cv.append(addRow(items.length));
   ed.append(cv);
   if (!ro) {
-    const pal = h(`<div class="palette"><span class="muted" style="align-self:center;font-size:13px">Add:</span></div>`);
-    for (const [k, t] of Object.entries(TYPES)) if (!t.hidden) {
-      const b = h(`<button>${t.label}</button>`); b.onclick = () => insertBlock(items.length, k); pal.append(b);
-    }
-    ed.append(pal);
+    const add = h(`<div class="add-end"><button class="b ghost" aria-haspopup="menu">${PLUS_SVG}<span>Add block</span></button></div>`);
+    add.firstElementChild.onclick = (e) => { e.stopPropagation(); blockMenu(e.currentTarget, items.length); };
+    ed.append(add);
   }
-  if (!items.length) cv.append(h(`<p class="muted" style="padding:20px 32px">Empty. Add a block below.</p>`));
+  if (!items.length) cv.append(h(`<p class="muted" style="padding:20px 32px">Empty. Use “Add block” below to start.</p>`));
 }
 
 function addRow(i) {
-  const r = h(`<div class="add-row"><button title="Add a block here" aria-label="Add a block here">+</button></div>`);
-  r.firstElementChild.onclick = (e) => {
-    e.stopPropagation();
-    $$(".pop").forEach((p) => p.remove());
-    const pop = h(`<div class="pop">${Object.entries(TYPES).filter(([, t]) => !t.hidden).map(([k, t]) => `<button data-k="${k}">${t.label}</button>`).join("")}</div>`);
-    const rect = e.target.getBoundingClientRect();
-    pop.style.left = `${Math.max(8, rect.left - 120)}px`; pop.style.top = `${rect.bottom + 4}px`; pop.style.position = "fixed";
-    document.body.append(pop);
-    pop.onclick = (ev) => { const b = ev.target.closest("[data-k]"); if (b) { pop.remove(); insertBlock(i, b.dataset.k); } };
-    setTimeout(() => document.addEventListener("click", () => pop.remove(), { once: true }), 0);
-  };
+  const r = h(`<div class="add-row"><button title="Add a block here" aria-label="Add a block here" aria-haspopup="menu">+</button></div>`);
+  r.firstElementChild.onclick = (e) => { e.stopPropagation(); blockMenu(e.currentTarget, i); };
   return r;
+}
+
+// ── add-block menu: opens right under the + that was clicked ─────────────
+const PLUS_SVG = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>`;
+const ICONS = {
+  heading: `<path d="M5 4v12M15 4v12M5 10h10" />`,
+  rich: `<path d="M3 5h14M3 9h14M3 13h10M3 17h7" />`,
+  image: `<rect x="2.5" y="4" width="15" height="12" rx="1"/><circle cx="7" cy="8.5" r="1.4"/><path d="M3 15l4.5-4.5 3 3 2.5-2.5 4.5 4.5" />`,
+  button: `<rect x="2.5" y="6" width="15" height="8" rx="4"/><path d="M7 10h6" />`,
+  event: `<rect x="3" y="4.5" width="14" height="12.5" rx="1"/><path d="M3 8.5h14M7 2.5v4M13 2.5v4" />`,
+  divider: `<path d="M2.5 10h15" /><path d="M6 6h8M6 14h8" stroke-opacity=".35"/>`,
+  spacer: `<path d="M10 3v14M7 6l3-3 3 3M7 14l3 3 3-3" />`,
+};
+let menuClose = null;
+function blockMenu(anchor, at) {
+  if (menuClose) { const same = menuClose.anchor === anchor; menuClose(); if (same) return; }
+  const kinds = Object.entries(TYPES).filter(([, t]) => !t.hidden);
+  const m = h(`<div class="blk-menu" role="menu" aria-label="Add a block"${lang === "ar" ? ' data-rtl="1"' : ""}>
+    <div class="bm-head">Add a block</div>
+    <div class="bm-list">${kinds.map(([k, t]) => `<button role="menuitem" data-k="${k}"><span class="bm-ic"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k] || ""}</svg></span><span class="bm-tx"><b>${t.label}</b><small>${t.desc || ""}</small></span></button>`).join("")}</div>
+  </div>`);
+  document.body.append(m);
+  anchor.classList.add("open"); anchor.setAttribute("aria-expanded", "true");
+  const place = () => {
+    const r = anchor.getBoundingClientRect(), vw = innerWidth, vh = innerHeight;
+    const w = Math.min(280, vw - 16);
+    m.style.width = `${w}px`;
+    // centred under the + (start-aligned under a wide button), kept on screen
+    const wide = r.width > 40;
+    let left = wide ? (lang === "ar" ? r.right - w : r.left) : r.left + r.width / 2 - w / 2;
+    left = Math.max(8, Math.min(left, vw - w - 8));
+    const below = vh - r.bottom - 12, above = r.top - 12;
+    const up = below < 180 && above > below;
+    const room = Math.max(160, Math.min(360, up ? above : below));
+    m.querySelector(".bm-list").style.maxHeight = `${room - 34}px`;
+    m.style.left = `${left}px`;
+    m.style.top = up ? "" : `${r.bottom + 6}px`;
+    m.style.bottom = up ? `${vh - r.top + 6}px` : "";
+    m.classList.toggle("up", up);
+    // the little arrow points at the +
+    m.style.setProperty("--ax", `${Math.max(14, Math.min(w - 14, r.left + r.width / 2 - left))}px`);
+  };
+  place();
+  const btns = $$("[data-k]", m);
+  const focusAt = (n) => btns[(n + btns.length) % btns.length].focus({ preventScroll: false });
+  focusAt(0);
+  const close = (refocus) => {
+    m.remove(); anchor.classList.remove("open"); anchor.removeAttribute("aria-expanded");
+    document.removeEventListener("pointerdown", outside, true); document.removeEventListener("keydown", key, true);
+    removeEventListener("resize", close); scroller && scroller.removeEventListener("scroll", close);
+    menuClose = null;
+    if (refocus && anchor.isConnected) anchor.focus();
+  };
+  const outside = (e) => { if (!m.contains(e.target) && !anchor.contains(e.target)) close(); };
+  const key = (e) => {
+    const i = btns.indexOf(document.activeElement);
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(true); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); focusAt(i + 1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); focusAt(i - 1); }
+    else if (e.key === "Home") { e.preventDefault(); focusAt(0); }
+    else if (e.key === "End") { e.preventDefault(); focusAt(-1); }
+    else if (e.key === "Tab") close();
+  };
+  const scroller = anchor.closest(".cm-scroll");
+  document.addEventListener("pointerdown", outside, true);
+  document.addEventListener("keydown", key, true);
+  addEventListener("resize", close);
+  if (scroller) scroller.addEventListener("scroll", close, { passive: true });
+  m.onclick = (ev) => { const b = ev.target.closest("[data-k]"); if (b) { close(); insertBlock(at, b.dataset.k); } };
+  menuClose = close; menuClose.anchor = anchor;
 }
 
 const ALIGN_OPTS = (cur, withDefault = true) => `${withDefault ? `<option value="" ${!cur ? "selected" : ""}>Start</option>` : ""}${["left", "center", "right"].map((a) => `<option ${cur === a ? "selected" : ""}>${a}</option>`).join("")}`;
