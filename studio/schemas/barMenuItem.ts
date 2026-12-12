@@ -20,6 +20,22 @@ export const barMenuItem = defineType({
       type: 'string',
       description: 'e.g. "Small Plate" for food, or the winery/region name for wine',
     }),
+    defineField({
+      name: 'wineColor',
+      title: 'Wine Colour',
+      type: 'string',
+      description: 'Wine only. The bar page lists wines under White, Rosé and Red, ordered by winery.',
+      options: {
+        list: [
+          {title: 'White', value: 'white'},
+          {title: 'Rosé', value: 'rose'},
+          {title: 'Red', value: 'red'},
+        ],
+        layout: 'radio',
+        direction: 'horizontal',
+      },
+      hidden: ({parent}) => parent?.category === 'food',
+    }),
     defineField({name: 'region', title: 'Region', type: 'string', description: 'e.g. Bethlehem, Taybeh, Iqrit'}),
     defineField({name: 'price', title: 'Price', type: 'number'}),
     defineField({name: 'sortOrder', title: 'Sort Order', type: 'number'}),
