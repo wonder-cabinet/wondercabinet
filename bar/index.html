@@ -260,6 +260,15 @@ section.has-sticky{justify-content:flex-start}
   .reader-row{padding:1.2rem 1.4rem}
   .reader-detail{padding:1.8rem}
 }
+/* wine colour headings inside "By the glass" / "By the bottle" */
+.wine-color-head{
+  max-width:60rem; margin:2rem auto 0; font-family:var(--sans);
+  font-size:.8rem; letter-spacing:.12em; text-transform:uppercase;
+  display:flex; justify-content:space-between; align-items:baseline; gap:1rem;
+}
+.wine-color-head .ar{font-family:"Tajawal",sans-serif; letter-spacing:0; text-transform:none; font-size:1rem}
+.wine-color-head + .reader{margin-top:.6rem}
+@media (max-width:640px){ .wine-color-head{padding:0 .2rem} }
 .rows-note{font-family:var(--sans); font-style:italic; opacity:.6; font-size:1.1rem; padding:.4rem clamp(1.2rem,4.5vw,3.6rem) 1.4rem}
 
 /* ── journal (yellow slide) ─────────────────────────────── */
@@ -395,10 +404,10 @@ section.has-sticky{justify-content:flex-start}
   </div>
 
   <div class="subhead">By the glass <span class="ar ar-accent">بالكأس</span></div>
-  <div class="reader" id="wine-glass-reader"></div>
+  <div id="wine-glass"></div>
 
   <div class="subhead">By the bottle <span class="ar ar-accent">بالقنينة</span></div>
-  <div class="reader" id="wine-bottle-reader"></div>
+  <div id="wine-bottle"></div>
   <div style="height:clamp(2rem,5vw,3.5rem)"></div>
 </section>
 
@@ -448,7 +457,7 @@ async function fetchBarData(){
 
   const q = `{
     "settings": *[_type=="barSettings"][0]{heroDisplay, heroHeadline, heroBody, narrative, hours},
-    "menu": *[_type=="barMenuItem" && available==true] | order(sortOrder asc){name, description, category, group, region, price},
+    "menu": *[_type=="barMenuItem" && available==true] | order(sortOrder asc){name, description, category, group, region, price, wineColor, sortOrder},
     "events": *[_type=="event" && startDateTime >= "${weekStartIso}" && startDateTime < "${weekEndIso}" && (eventType=="Bar" || location->_id=="location-main-hall-bar")] | order(startDateTime asc)[0...5]{title, shortDescription, body, startDateTime, endDateTime}
   }`;
   const url = `https://${SANITY_PROJECT}.api.sanity.io/v2024-01-01/data/query/${SANITY_DATASET}?query=${encodeURIComponent(q)}`;
@@ -680,6 +689,37 @@ function renderReader(containerId, items, showAr){
   showDetail(0);
 }
 
+/* ── wine: split one list (glass or bottle) into White / Rosé / Red,
+   each its own reader, with rows ordered by winery so each winery's
+   wines sit together. Colour comes from the wineColor field; older
+   entries without it fall back to a "red"/"white"/"rosé" description. ── */
+const WINE_COLORS = [
+  {key: "white", en: "White", ar: "أبيض"},
+  {key: "rose",  en: "Rosé",  ar: "وردي"},
+  {key: "red",   en: "Red",   ar: "أحمر"},
+];
+function wineColorOf(it){
+  if(it.wineColor) return it.wineColor;
+  const d = (it.description?.en || "").trim().toLowerCase();
+  if(d === "red" || d === "white") return d;
+  if(d === "rosé" || d === "rose") return "rose";
+  return "other";
+}
+function renderWineList(containerId, items){
+  const root = document.getElementById(containerId);
+  if(!root) return;
+  const byWinery = (a, b) =>
+    (a.group || "").localeCompare(b.group || "") || ((a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+  const sections = [...WINE_COLORS, {key: "other", en: "", ar: ""}]
+    .map(c => ({...c, items: items.filter(it => wineColorOf(it) === c.key).sort(byWinery)}))
+    .filter(c => c.items.length);
+  root.innerHTML = sections.map(c => `
+    ${c.en ? `<div class="wine-color-head"><span>${c.en}</span><span class="ar">${c.ar}</span></div>` : ""}
+    <div class="reader" id="${containerId}-${c.key}"></div>
+  `).join("");
+  sections.forEach(c => renderReader(`${containerId}-${c.key}`, c.items, false));
+}
+
 /* today's date, split into weekday (styled purple/accent in the hero) and
    the rest ("Thursday" + ", August 27") — recomputed on every page load so
    it's always current */
@@ -809,8 +849,8 @@ async function init(){
 
   /* food + wine: click a row on the left, read about it on the right */
   renderReader("food-reader", menu.filter(m => m.category === "food"), false);
-  renderReader("wine-glass-reader", menu.filter(m => m.category === "wineGlass"), false);
-  renderReader("wine-bottle-reader", menu.filter(m => m.category === "wineBottle"), false);
+  renderWineList("wine-glass", menu.filter(m => m.category === "wineGlass"));
+  renderWineList("wine-bottle", menu.filter(m => m.category === "wineBottle"));
 
   /* program */
   wireToggle("program-lang-toggle", (ar) => {
