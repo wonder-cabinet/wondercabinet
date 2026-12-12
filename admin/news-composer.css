@@ -159,3 +159,12 @@
   .cm-body:not(.show-preview) .cm-right { display:none; }
   .only-narrow { display:inline-flex !important; }
 }
+
+/* analytics */
+.an-chart { width:100%; height:auto; display:block; margin:8px 0 4px; }
+.an-chart text { font:11px Helvetica, Arial, sans-serif; fill:var(--ink); }
+.an-legend { display:flex; gap:16px; font-size:12px; margin-bottom:8px; }
+.an-legend i { display:inline-block; width:10px; height:10px; margin-right:5px; vertical-align:-1px; }
+.an-bar { display:inline-block; height:6px; background:var(--ink); vertical-align:middle; margin-right:6px; }
+td.num, th.num { text-align:right; white-space:nowrap; }
+.rp-links td:first-child { max-width:520px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

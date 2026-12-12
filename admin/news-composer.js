@@ -167,6 +167,8 @@ async function showReport(id) {
   const n = (k) => Number(c[k] || 0);
   const delivered = n("sent");
   const opened = rows.filter((x) => x.opened_at).length;
+  const clicked = rows.filter((x) => x.first_click_at).length;
+  const unsubs = rows.filter((x) => x.unsubscribed_at).length;
   const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : "–");
   const listName = audienceLabel(r.issue);
   let filter = "all", q = "";
@@ -178,16 +180,20 @@ async function showReport(id) {
       <div class="card"><div class="n">${fmt(rows.length)}</div><div class="l">Recipients</div></div>
       <div class="card"><div class="n">${fmt(delivered)}</div><div class="l">Sent</div></div>
       <div class="card"><div class="n">${r.opens_tracked ? fmt(opened) : "–"}</div><div class="l">Opened ${r.opens_tracked && delivered ? `(${pct(opened, delivered)})` : ""}</div></div>
+      ${r.clicks_tracked ? `<div class="card"><div class="n">${fmt(clicked)}</div><div class="l">Clicked a link ${delivered ? `(${pct(clicked, delivered)})` : ""}</div></div>
+      <div class="card"><div class="n">${fmt(unsubs)}</div><div class="l">Unsubscribed</div></div>` : ""}
       <div class="card"><div class="n">${fmt(n("failed") + n("bounced"))}</div><div class="l">Failed / bounced</div></div>
-      <div class="card"><div class="n">${fmt(n("unknown"))}</div><div class="l">Not sure</div></div>
-      <div class="card"><div class="n">${fmt(n("queued") + n("sending"))}</div><div class="l">Still to send</div></div>
+      ${n("unknown") ? `<div class="card"><div class="n">${fmt(n("unknown"))}</div><div class="l">Not sure</div></div>` : ""}
+      ${n("queued") + n("sending") ? `<div class="card"><div class="n">${fmt(n("queued") + n("sending"))}</div><div class="l">Still to send</div></div>` : ""}
     </div>
+    ${(r.links || []).length ? `<h2>Links people clicked</h2><table class="rp-links"><thead><tr><th>Link</th><th>People</th><th>Clicks</th></tr></thead><tbody>
+      ${r.links.map((l) => `<tr><td><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.url.replace(/^https?:\/\//, ""))}</a></td><td>${fmt(l.people)}</td><td>${fmt(l.clicks)}</td></tr>`).join("")}</tbody></table>` : ""}
     <div id="rpUnknown"></div>
     <div class="row" style="margin-top:20px">
-      <div class="seg" id="rpFilter">${[["all", "All"], ["sent", "Sent"], ["opened", "Opened"], ["notopened", "Not opened"], ["failed", "Failed"], ["unknown", "Not sure"], ["queued", "Still to send"]].map(([k, l]) => `<button data-f="${k}" class="${k === "all" ? "on" : ""}">${l}</button>`).join("")}</div>
+      <div class="seg" id="rpFilter">${[["all", "All"], ["sent", "Sent"], ["opened", "Opened"], ["notopened", "Not opened"], ...(r.clicks_tracked ? [["clicked", "Clicked"], ["unsub", "Unsubscribed"]] : []), ["failed", "Failed"], ["unknown", "Not sure"], ["queued", "Still to send"]].map(([k, l]) => `<button data-f="${k}" class="${k === "all" ? "on" : ""}">${l}</button>`).join("")}</div>
       <input type="search" id="rpQ" placeholder="Search email or name" size="26">
     </div>
-    <table><thead><tr><th>Email</th><th>Name</th><th>Lang</th><th>Status</th><th>Sent</th><th>Opened</th><th>Opens</th></tr></thead><tbody id="rpRows"></tbody></table>
+    <table><thead><tr><th>Email</th><th>Name</th><th>Lang</th><th>Status</th><th>Sent</th><th>Opened</th><th>Opens</th>${r.clicks_tracked ? "<th>Clicks</th>" : ""}</tr></thead><tbody id="rpRows"></tbody></table>
     <p class="muted" style="font-size:13px;margin-top:16px">${r.opens_tracked ? "Opens are counted when the email's images load. Some apps block images, so real opens are higher; Apple Mail loads images for privacy, which can count an open the reader didn't make. Emails sent before open tracking started show no opens." : "Open tracking isn't switched on in the database yet."}</p>`;
   const draw = () => {
     const ql = q.toLowerCase();
@@ -195,6 +201,8 @@ async function showReport(id) {
       if (ql && !(`${x.email} ${x.name || ""}`.toLowerCase().includes(ql))) return false;
       if (filter === "all") return true;
       if (filter === "opened") return !!x.opened_at;
+      if (filter === "clicked") return !!x.first_click_at;
+      if (filter === "unsub") return !!x.unsubscribed_at;
       if (filter === "notopened") return x.status === "sent" && !x.opened_at;
       if (filter === "failed") return ["failed", "bounced", "complained"].includes(x.status);
       if (filter === "queued") return ["queued", "sending"].includes(x.status);
@@ -203,8 +211,8 @@ async function showReport(id) {
     $("#rpRows").innerHTML = shown.map((x) => `<tr>
       <td>${esc(x.email)}</td><td>${esc(x.name || "")}</td><td>${esc(x.lang || "")}</td>
       <td><span class="pill ${x.status === "sent" ? "st-active" : ["failed", "bounced", "complained", "unknown"].includes(x.status) ? "st-bounced" : ""}" title="${esc(x.error || "")}">${esc(STATUS_LABEL[x.status] || x.status)}</span></td>
-      <td class="muted">${when(x.sent_at)}</td><td>${x.opened_at ? when(x.opened_at) : `<span class="muted">${x.status === "sent" ? "not yet" : ""}</span>`}</td><td>${x.open_count || ""}</td></tr>`).join("")
-      || `<tr><td colspan="7" class="muted">Nobody here.</td></tr>`;
+      <td class="muted">${when(x.sent_at)}</td><td>${x.opened_at ? when(x.opened_at) : `<span class="muted">${x.status === "sent" ? "not yet" : ""}</span>`}</td><td>${x.open_count || ""}</td>${r.clicks_tracked ? `<td>${x.click_count || ""}${x.unsubscribed_at ? ` <span class="pill st-bounced">unsubscribed</span>` : ""}</td>` : ""}</tr>`).join("")
+      || `<tr><td colspan="8" class="muted">Nobody here.</td></tr>`;
   };
   draw();
   $("#rpFilter").onclick = (e) => { const b = e.target.closest("[data-f]"); if (!b) return; filter = b.dataset.f; $$("#rpFilter button").forEach((x) => x.classList.toggle("on", x === b)); draw(); };
@@ -214,7 +222,7 @@ async function showReport(id) {
   $("#rpOpen").onclick = () => openEmail(id);
   $("#rpCsv").onclick = () => {
     const qq = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const csv = ["email,name,lang,status,sent_at,opened_at,opens,error", ...rows.map((x) => [x.email, x.name, x.lang, STATUS_LABEL[x.status] || x.status, x.sent_at, x.opened_at, x.open_count, x.error].map(qq).join(","))].join("\n");
+    const csv = ["email,name,lang,status,sent_at,opened_at,opens,first_click_at,clicks,unsubscribed_at,error", ...rows.map((x) => [x.email, x.name, x.lang, STATUS_LABEL[x.status] || x.status, x.sent_at, x.opened_at, x.open_count, x.first_click_at, x.click_count, x.unsubscribed_at, x.error].map(qq).join(","))].join("\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     a.download = `wondercabinet-email-report-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
   };
@@ -1104,10 +1112,89 @@ async function sendModal() {
   };
 }
 
+// ── analytics tab ───────────────────────────────────────────────────────
+const apane = () => $("#analyticsPane");
+const rate = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : null);
+const rateTxt = (a, b) => { const r = rate(a, b); return r == null ? "–" : `${r}%`; };
+
+function growthChart(g) {
+  if (!g.length) return "";
+  const W = 900, H = 220, pl = 44, pr = 12, pt = 12, pb = 26;
+  const iw = W - pl - pr, ih = H - pt - pb;
+  const maxT = Math.max(1, ...g.map((x) => x.total));
+  const maxB = Math.max(1, ...g.map((x) => Math.max(x.joined, x.unsubscribed + x.bounced)));
+  const step = iw / g.length, bw = Math.max(3, step * 0.32);
+  const y = (v) => pt + ih - (v / maxT) * ih;
+  const yb = (v) => (v / maxB) * (ih * 0.35);
+  const line = g.map((x, i) => `${i ? "L" : "M"}${(pl + step * i + step / 2).toFixed(1)},${y(x.total).toFixed(1)}`).join("");
+  const ticks = [0, Math.round(maxT / 2), maxT];
+  const lab = (d) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  return `<div class="an-legend"><span><i style="background:var(--ink)"></i>Subscribed (total)</span><span><i style="background:var(--ink);opacity:.35"></i>Joined that week</span><span><i style="background:var(--warn)"></i>Left that week</span></div>
+  <svg class="an-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Subscribers by week">
+    ${ticks.map((t) => `<line x1="${pl}" x2="${W - pr}" y1="${y(t)}" y2="${y(t)}" stroke="currentColor" stroke-opacity=".12"/><text x="${pl - 6}" y="${y(t) + 4}" text-anchor="end">${fmt(t)}</text>`).join("")}
+    ${g.map((x, i) => { const cx = pl + step * i + step / 2; const base = pt + ih;
+      return `<g><title>Week of ${lab(x.week)}: ${fmt(x.total)} subscribed, ${fmt(x.joined)} joined, ${fmt(x.unsubscribed)} unsubscribed, ${fmt(x.bounced)} bounced</title>
+        <rect x="${cx - bw - 1}" y="${base - yb(x.joined)}" width="${bw}" height="${yb(x.joined)}" fill="var(--ink)" opacity=".35"/>
+        <rect x="${cx + 1}" y="${base - yb(x.unsubscribed + x.bounced)}" width="${bw}" height="${yb(x.unsubscribed + x.bounced)}" fill="var(--warn)"/>
+        <rect x="${cx - step / 2}" y="${pt}" width="${step}" height="${ih}" fill="transparent"/></g>`; }).join("")}
+    <path d="${line}" fill="none" stroke="var(--ink)" stroke-width="2"/>
+    ${g.map((x, i) => ((i % 4 === 0 && g.length - 1 - i >= 2) || i === g.length - 1 ? `<text x="${pl + step * i + step / 2}" y="${H - 8}" text-anchor="middle">${lab(x.week)}</text>` : "")).join("")}
+  </svg>`;
+}
+
+async function loadAnalytics() {
+  apane().innerHTML = `<h1>Analytics</h1><p class="muted">Loading…</p>`;
+  let a;
+  try {
+    const [res, ls] = await Promise.all([admin("analytics"), lists.length ? lists : admin("lists")]);
+    a = res; lists = ls;
+  } catch (e) { apane().innerHTML = `<h1>Analytics</h1><p class="warn">${esc(e.message)}</p>`; return; }
+  const issues = a.issues || [], sub = a.subscribers || {};
+  const sum = (k) => issues.reduce((t, x) => t + Number(x[k] || 0), 0);
+  const tracked = issues.filter((x) => x.opened || x.clicked); // emails sent with tracking on
+  const tSent = tracked.reduce((t, x) => t + Number(x.sent), 0);
+  const anyDelivered = issues.some((x) => x.delivered);
+  apane().innerHTML = `
+    <div class="em-head"><h1>Analytics</h1><button class="b ghost" id="anRefresh">Refresh</button></div>
+    <div class="cards">
+      <div class="card"><div class="n">${fmt(sub.active)}</div><div class="l">Subscribed now</div></div>
+      <div class="card"><div class="n">${fmt(sub.joined_30d)}</div><div class="l">Joined, last 30 days</div></div>
+      <div class="card"><div class="n">${fmt(sub.left_30d)}</div><div class="l">Left, last 30 days</div></div>
+      <div class="card"><div class="n">${fmt(issues.length)}</div><div class="l">Emails sent</div></div>
+      <div class="card"><div class="n">${tracked.length ? rateTxt(tracked.reduce((t, x) => t + Number(x.opened), 0), tSent) : "–"}</div><div class="l">Average open rate</div></div>
+      <div class="card"><div class="n">${tracked.length ? rateTxt(tracked.reduce((t, x) => t + Number(x.clicked), 0), tSent) : "–"}</div><div class="l">Average click rate</div></div>
+    </div>
+    <h2>Subscribers, last 26 weeks</h2>
+    ${growthChart(a.growth || [])}
+    <p class="muted" style="font-size:13px;margin-top:0">${fmt(sub.unsubscribed)} unsubscribed and ${fmt(Number(sub.bounced || 0) + Number(sub.complained || 0))} bounced or marked as spam since the start.</p>
+    <h2>Every email</h2>
+    ${issues.length ? `<table><thead><tr><th>Email</th><th class="num">Sent</th>${anyDelivered ? `<th class="num">Delivered</th>` : ""}<th>Opened</th><th>Clicked</th><th class="num">Bounced</th><th class="num">Unsubscribed</th><th></th></tr></thead><tbody>
+    ${issues.map((x) => { const on = x.opened || x.clicked; const o = on ? rate(x.opened, x.sent) : null, c = on ? rate(x.clicked, x.sent) : null;
+      return `<tr>
+      <td><b>${esc(x.title || x.subject_en || "Untitled email")}</b><div class="muted em-sub">${x.sent_at ? when(x.sent_at) : esc(x.status)} · to ${esc(audienceLabel(x))}</div></td>
+      <td class="num">${fmt(x.sent)}</td>
+      ${anyDelivered ? `<td class="num">${fmt(x.delivered)}</td>` : ""}
+      <td>${o == null ? "–" : `<span class="an-bar" style="width:${Math.round(o * 0.8)}px"></span>${o}% <span class="muted">(${fmt(x.opened)})</span>`}</td>
+      <td>${c == null ? "–" : `<span class="an-bar" style="width:${Math.round(c * 0.8)}px"></span>${c}% <span class="muted">(${fmt(x.clicked)})</span>`}</td>
+      <td class="num">${fmt(Number(x.bounced) + Number(x.complained) + Number(x.failed))}</td>
+      <td class="num">${fmt(x.unsubscribed)}</td>
+      <td class="em-actions"><button class="b ghost" data-anreport="${x.id}">Report</button></td></tr>`; }).join("")}</tbody></table>`
+    : `<p class="muted">No emails have been sent yet.</p>`}
+    <p class="muted" style="font-size:13px;margin-top:16px">Rates are out of the people each email was sent to. Opens are counted when images load: some apps block them (so real opens are higher) and Apple Mail loads them for privacy (which can count an open nobody made). A click on a link also counts as an open. Emails sent before tracking started show no opens or clicks. ${anyDelivered ? "" : "Delivered and bounced counts fill in once Amazon SES reports back to the site."}</p>`;
+  $("#anRefresh").onclick = loadAnalytics;
+  apane().onclick = (e) => {
+    const b = e.target.closest("[data-anreport]"); if (!b) return;
+    skipList = true; document.querySelector('nav button[data-tab="emails"]').click(); skipList = false;
+    showReport(b.dataset.anreport);
+  };
+}
+
 // ── wiring into the admin page ──────────────────────────────────────────
+let skipList = false;
 document.addEventListener("click", (e) => {
   const t = e.target.closest('nav button[data-tab="emails"]');
-  if (t) loadList();
+  if (t && !skipList) loadList();
+  if (e.target.closest('nav button[data-tab="analytics"]')) loadAnalytics();
 });
 // reopen the email in the address bar after a reload (once logged in)
 const m = location.hash.match(/^#email=([0-9a-f-]{36})$/i);
