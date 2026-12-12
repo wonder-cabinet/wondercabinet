@@ -16,6 +16,7 @@ Migrations, applied in order (already applied to the live project):
 8. `008_safe_resume.sql` — interrupted sends are safe: rows cut off mid-send become `unknown` and are never re-sent automatically; `resolve_unknown` lets the admin count them as sent or resend them
 9. `009_opens.sql` — open tracking: `sends.opened_at / last_opened_at / open_count` and `record_open`
 10. `010_multi_lists.sql` — one email to several lists: `issues.list_ids` (empty = everyone); people on more than one list get it once
+11. `011_analytics.sql` — analytics: link clicks (`clicks`, `record_click`), unsubscribes per email (`record_unsub`), SES deliveries in `record_feedback`, `admin_analytics()`, `issue_links()`
 
 Functions (called from `api/news.mjs` via `lib/news-db.mjs`):
 
@@ -90,8 +91,9 @@ the token stays in that browser tab only. Calls `POST /api/news?a=admin` (`lib/n
 5. Bounces and complaints (do this before the SendFox import):
    - SNS (eu-north-1) → create a Standard topic `wondercabinet-ses-feedback`.
    - SES → Configuration sets → create `wondercabinet-news` → Event destinations → add one:
-     event types **Hard bounces** and **Complaints** (Bounces + Complaints), destination the SNS topic.
-   - Vercel env: `AWS_SES_CONFIG_SET=wondercabinet-news`, `NEWS_SNS_TOPIC_ARN=<the topic ARN>`. Redeploy.
+     event types **Bounces**, **Complaints** and **Deliveries**, destination the SNS topic
+     (deliveries fill the "Delivered" column in Analytics; SES's own open/click tracking isn't needed — the site tracks those itself).
+   - Vercel env: `AWS_SES_CONFIG_SET=wondercabinet-news`, `NEWS_SNS_TOPIC_ARN=<the topic ARN>` (exactly this name: without it every SNS message is refused). Redeploy.
    - SNS → the topic → Create subscription → HTTPS → `https://www.wondercabinet.space/api/news?a=ses` (www: the bare domain redirects, and SNS doesn't follow redirects).
      The webhook confirms it by itself; the subscription shows "Confirmed" within a few seconds.
    - Test: `node scripts/news-send.mjs test <issue-id> bounce@simulator.amazonses.com en` should log
