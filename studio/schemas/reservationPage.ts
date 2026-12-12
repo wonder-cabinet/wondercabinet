@@ -66,7 +66,8 @@ export const reservationPage = defineType({
       name: 'menu', title: 'Menu', type: 'array', group: 'menu',
       of: [{type: 'object', name: 'dish', fields: [
         defineField({name: 'name', title: 'Dish', type: 'localeString'}),
-        defineField({name: 'note', title: 'Short description', type: 'localeString'}),
+        defineField({name: 'description', title: 'Description', type: 'localeText', description: 'One or two sentences about the dish.'}),
+        defineField({name: 'note', title: 'Flavours', type: 'localeString', description: 'e.g. creamy / spicy / herbal'}),
       ], preview: {select: {title: 'name.en', subtitle: 'note.en'}}}],
     }),
     text('about', 'About text', 'menu', 'localeText', 'Leave an empty line between paragraphs.'),
