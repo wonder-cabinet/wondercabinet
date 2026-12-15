@@ -702,7 +702,10 @@ function renderEventRow(e, day, isFirst){
   const venueAr = VENUE_AR[venue] || venue;
   const floorAr = VENUE_AR[floor] || floor;
   const typeAr = TYPE_AR[e.type] || e.type;
-  const isPast = e.status === "past";
+  // Date-based like the archive split, not the manual `status` field, so a
+  // finished event shows as past even if nobody flipped its status in Studio.
+  const _rowToday = new Date(); _rowToday.setHours(0,0,0,0);
+  const isPast = eventEndDateOnly(e) < _rowToday;
   // Was hardcoded "↻ Weekly" for every recurring event regardless of its
   // actual cadence — wrong for anything that doesn't recur weekly (e.g.
   // the NTS x Wonder Cabinet radio show recurs every 4 weeks, not every

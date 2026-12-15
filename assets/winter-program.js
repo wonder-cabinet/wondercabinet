@@ -168,11 +168,16 @@ function wpSunday(mon){ var d = new Date(mon.getTime()); d.setUTCDate(d.getUTCDa
 var WP_INDEX_H = 46, WP_TOPBAR = 54, WP_STICK = WP_TOPBAR + WP_INDEX_H;
 
 function wpRender(lang){
-  var other = lang === 'en' ? 'ar' : 'en', T = WP_T[lang], weeks = wpGroupByWeek(WP_EVENTS);
+  var other = lang === 'en' ? 'ar' : 'en', T = WP_T[lang], today = wcToday();
+  /* Finished weeks drop off on their own, by date, the same rule as the weekly programme's
+     archive split (Mon–Sun weeks; a week is finished once its Sunday has passed, Bethlehem time).
+     Their events are already in the site Archive, so the section starts at the current week and
+     keeps every later week of the season. Week numbers still count from the season's first week. */
+  var weeks = wpGroupByWeek(WP_EVENTS).filter(function(w){ return wpSunday(w.monday) >= today; });
   if (!weeks.length) return false;
   var lineup = function(l){ return '<ul class="wp-strip__lineup" lang="' + l + '">' + wpUnique(WP_EVENTS, l).map(function(t){ return '<li>' + wpEsc(t) + '</li>'; }).join('') + '</ul>'; };
 
-  var today = wcToday(), now = null;
+  var now = null;
   weeks.forEach(function(w){ w.isNow = w.key <= today && today <= wpSunday(w.monday); if (!now && w.isNow) now = w.key; });
   if (!now) weeks.some(function(w){ if (wpSunday(w.monday) >= today){ now = w.key; return true; } });
   wpState = { lang: lang, weeks: weeks, active: weeks[0].key, now: now };
