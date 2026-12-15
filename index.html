@@ -71,7 +71,7 @@
   </svg>
   <div id="wp-root"></div>
 </section>
-<script src="assets/winter-program.js?v=13"></script>
+<script src="assets/winter-program.js?v=14"></script>
 
 <!-- GROUPED SCROLL — this week (horizontal scroll-lock, sticky rail) →
      Featured projects marquee → Residencies (hidden) → Artists in this week.
@@ -139,7 +139,7 @@
      cards in the events section above. Text + video are Sanity-driven
      (aboutSection); the English text below is the fallback until it's filled in. -->
 <section class="about-home" id="about">
-  <video class="about-bg-video" id="about-video" autoplay muted loop playsinline preload="auto"></video>
+  <video class="about-bg-video" id="about-video" muted loop playsinline preload="none" data-lazy-play></video>
   <div class="about-scrim"></div>
   <div class="about-inner">
     <h2 class="about-kicker"><span class="en-only">About</span><span class="ar-only ar" dir="rtl">نبذة</span></h2>
@@ -1330,7 +1330,7 @@ function _gsEventCard(ev){
   return `<a class="gs-card${videoSrc ? " gs-card-video" : ""}${imgSrc ? " gs-card-img" : ""}${isToday ? " gs-card-today" : ""}${elapsed ? " gs-card-elapsed" : ""}" href="event.html?id=${ev.id}" data-ev="${ev.id}">
     ${isToday ? `<div class="gs-c-today-label"><span class="en-only">Today</span><span class="ar-only ar" dir="rtl">اليوم</span></div>` : ""}
     ${elapsed ? `<div class="gs-c-elapsed-label"><span class="en-only">Took place</span><span class="ar-only ar" dir="rtl">حدثت بالفعل</span></div>` : ""}
-    ${videoSrc ? `<video class="gs-card-bg-video" autoplay muted loop playsinline preload="auto" src="${videoSrc}"></video><div class="gs-card-scrim"></div>` : ""}
+    ${videoSrc ? `<video class="gs-card-bg-video" muted loop playsinline preload="none" data-lazy-play src="${videoSrc}"></video><div class="gs-card-scrim"></div>` : ""}
     ${imgSrc ? `<img class="gs-card-bg-img" src="${imgSrc}" alt="" loading="lazy"><div class="gs-card-scrim"></div>` : ""}
     ${_gsPlayButton(ev)}
     <div class="gs-card-inner">
@@ -1412,7 +1412,7 @@ function cxRow(pe, isPast, statusTag, suppressVideo, elapsed, collapsed){
   const videoSrc = suppressVideo ? "" : _gsCardVideo(pe);
   return `<a class="cx-row${isPast ? ' is-past' : ''}${isToday ? ' cx-row-today' : ''}${videoSrc ? ' cx-row-video' : ''}${elapsed ? ' cx-row-elapsed' : ''}${collapsed ? ' cx-row-collapsed' : ''}" href="event.html?id=${encodeURIComponent(pe.id)}" data-ev="${pe.id}">
     ${elapsed ? `<div class="cx-row-elapsed-label"><span class="en-only">Took place</span><span class="ar-only ar" dir="rtl">حدثت بالفعل</span></div>` : ''}
-    ${videoSrc ? `<video class="cx-row-bg-video" autoplay muted loop playsinline preload="auto" src="${videoSrc}"></video><div class="cx-row-scrim"></div>` : ''}
+    ${videoSrc ? `<video class="cx-row-bg-video" muted loop playsinline preload="none" data-lazy-play src="${videoSrc}"></video><div class="cx-row-scrim"></div>` : ''}
     ${metaEn ? `<div class="cx-row-meta"><span class="en-only">${metaEn}</span><span class="ar-only ar" dir="rtl">${metaAr}</span></div>` : ''}
     ${statusTag ? `<div class="cx-row-status">${statusTag}</div>` : ''}
     <h4 class="cx-row-title">
@@ -1435,7 +1435,7 @@ function cxRow(pe, isPast, statusTag, suppressVideo, elapsed, collapsed){
 function _gsListCard(items, headingEn, headingAr, bgVideoEv){
   const bgVideoSrc = bgVideoEv ? _gsCardVideo(bgVideoEv) : "";
   return `<div class="gs-card gs-card-list${bgVideoSrc ? ' gs-card-list-video' : ''}">
-    ${bgVideoSrc ? `<video class="gs-card-list-bg-video" autoplay muted loop playsinline preload="auto" src="${bgVideoSrc}"></video><div class="gs-card-list-scrim"></div>` : ''}
+    ${bgVideoSrc ? `<video class="gs-card-list-bg-video" muted loop playsinline preload="none" data-lazy-play src="${bgVideoSrc}"></video><div class="gs-card-list-scrim"></div>` : ''}
     <div class="gs-card-list-inner">
       <h4 class="gs-list-heading"><span class="en-only">${headingEn}</span><span class="ar-only ar" dir="rtl">${headingAr}</span></h4>
       <div class="gs-list-rows">${items.map(it => cxRow(it, false, null, !!(bgVideoEv && it.id === bgVideoEv.id), _gsHasElapsed(it))).join('')}</div>
@@ -3058,7 +3058,7 @@ function renderFeatured(){
     else document.getElementById("cx-section").after(about);
     // Moving a <video> in the DOM pauses it, so restart it.
     const v = document.getElementById("about-video");
-    if (v && v.getAttribute("src")){ const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+    if (v && v.getAttribute("src") && v.dataset.inView === "1"){ const p = v.play(); if (p && p.catch) p.catch(() => {}); }
   }
 
   function renderProjectMode(){
@@ -3252,12 +3252,35 @@ function initLogoRotation(){
 }
 
 /* Sanity asset ref → CDN URL helpers (shared by _boot and _renderBlocks) */
-function _sanityImg(ref){
+// Resized on Sanity's image CDN (never wider than the original, WebP/AVIF where
+// the browser takes it): originals run up to 24 MB and count against Sanity's
+// monthly bandwidth on every view.
+function _sanityImg(ref, w){
   const r = typeof ref === 'string' ? ref : (ref && ref.asset && ref.asset._ref) || '';
   if (!r) return '';
   const id = r.replace(/^image-/, '').replace(/-([a-z0-9]+)$/, '.$1');
-  return `https://cdn.sanity.io/images/xdtj605l/production/${id}`;
+  return `https://cdn.sanity.io/images/xdtj605l/production/${id}?w=${w || 1600}&fit=max&auto=format&q=80`;
 }
+/* Background videos (event cards, weekly rail, about section) load nothing until
+   they come on screen, then play; they pause when they leave it. They used to
+   autoplay with preload="auto", so every visit downloaded every event video in
+   full (10 to 50 MB each) from Sanity's CDN, on screen or not. */
+(function _wcLazyVideos(){
+  if (!('IntersectionObserver' in window)) return;   // no autoplay then: poster/scrim only
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      const v = e.target;
+      v.dataset.inView = e.isIntersecting ? '1' : '0';
+      if (e.isIntersecting){ if (v.getAttribute('src')){ const p = v.play(); if (p && p.catch) p.catch(() => {}); } }
+      else if (!v.paused) v.pause();
+    });
+  }, { threshold: 0.2 });
+  const watch = () => document.querySelectorAll('video[data-lazy-play]:not([data-lazy-watched])').forEach((v) => {
+    v.setAttribute('data-lazy-watched', ''); v.muted = true; io.observe(v);
+  });
+  new MutationObserver(watch).observe(document.documentElement, { childList: true, subtree: true });
+  watch();
+})();
 /* ============================================================
    ABOUT — homepage short-about section (Sanity: aboutSection)
    Falls back to the hard-coded English text/video in the markup.
@@ -3282,8 +3305,8 @@ function renderAbout(){
     // None uploaded, or it can't play -> keep the plain dark section.
     if (src){
       v.addEventListener('error', () => { v.style.display = 'none'; }, { once:true });
-      v.src = src;
-      const p = v.play && v.play(); if (p && p.catch) p.catch(() => {});
+      v.src = src;   // plays once it is on screen (see _wcLazyVideos)
+      if (v.dataset.inView === '1'){ const p = v.play(); if (p && p.catch) p.catch(() => {}); }
     } else { v.style.display = 'none'; }
   }
 }
@@ -3518,10 +3541,10 @@ async function _boot(){
     // do here for it.
     // Inject OG image from siteSettings (best effort — helps browsers, not crawlers)
     if (settingsDoc && settingsDoc.ogImage) {
-      const ogUrl = _sanityImg(settingsDoc.ogImage);
+      const ogUrl = _sanityImg(settingsDoc.ogImage, 1200);
       if (ogUrl) {
         const ogMeta = document.getElementById('og-image-meta');
-        if (ogMeta) ogMeta.setAttribute('content', ogUrl + '?w=1200&auto=format');
+        if (ogMeta) ogMeta.setAttribute('content', ogUrl);
       }
     }
     // Artists this week — only artists linked to events happening THIS week.
