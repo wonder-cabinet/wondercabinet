@@ -8,6 +8,7 @@ const EVENT_TYPES = [
   {value: 'Radio',       label: 'Radio'},
   {value: 'Reading',     label: 'Readings'},
   {value: 'Opening',     label: 'Openings'},
+  {value: 'Dinner',      label: 'Dinners'},
   {value: 'Open Studio', label: 'Open Studios'},
   {value: 'Exhibition',  label: 'Exhibitions'},
 ]
