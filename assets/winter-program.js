@@ -110,7 +110,7 @@ function wpCard(ev, tone, lang){
   var color = WP_POST_COLORS[ev.color] ? ev.color : wpInverse(tone);
   var photo;
   if (ev.video){
-    photo = '<video class="wp-post__media" muted loop playsinline autoplay preload="metadata"' + (ev.cover ? ' poster="' + wpEsc(ev.cover) + '"' : '') + ' src="' + wpEsc(ev.video) + '"></video>';
+    photo = '<video class="wp-post__media" muted loop playsinline preload="none"' + (ev.cover ? ' poster="' + wpEsc(ev.cover) + '"' : '') + ' src="' + wpEsc(ev.video) + '"></video>';
   } else if (ev.cover){
     photo = '<img class="wp-post__media" src="' + wpEsc(ev.cover) + '" alt="' + wpEsc((ev.coverAlt && ev.coverAlt[lang]) || '') + '" loading="lazy" decoding="async" draggable="false">';
   } else {
@@ -279,7 +279,7 @@ function wpVideos(root){
   if (wpVidObs) wpVidObs.disconnect();
   wpVidObs = new IntersectionObserver(function(entries){
     entries.forEach(function(e){ var v = e.target; if (e.isIntersecting){ var p = v.play(); if (p && p.catch) p.catch(function(){}); } else v.pause(); });
-  }, { rootMargin:'200px' });
+  }, { threshold:0.2 });   /* no autoplay attribute: a video downloads only once it is on screen */
   vids.forEach(function(v){ v.muted = true; wpVidObs.observe(v); });
 }
 

@@ -114,7 +114,7 @@
     const r = typeof ref === 'string' ? ref : (ref && ref.asset && ref.asset._ref) || '';
     if (!r) return '';
     const id = r.replace(/^image-/, '').replace(/-([a-z0-9]+)$/, '.$1');
-    return `https://cdn.sanity.io/images/${SANITY_PROJECT}/${SANITY_DATASET}/${id}`;
+    return `https://cdn.sanity.io/images/${SANITY_PROJECT}/${SANITY_DATASET}/${id}?w=1600&fit=max&auto=format&q=80`;   // resized: originals run up to 24 MB
   }
 
   const BASE = `https://${SANITY_PROJECT}.api.sanity.io/v2024-01-01/data/query/${SANITY_DATASET}?query=`;
