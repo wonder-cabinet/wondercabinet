@@ -30,7 +30,8 @@ const TYPES = {
     path: "events",
     query: `*[_type=="event" && (slug.current==$id || _id==$id) && !(_id in path("drafts.**"))][0]{
       title, subtitle, shortDescription, description, startDateTime, endDateTime,
-      "loc": location->name, cover}`,
+      "loc": location->name, cover,
+      "blocks": content[_type in ["contentImage","contentFullBleedPhoto","contentTwoColumn","contentGallery"]][0...12]{_type, image, "first": images[0]}}`,
   },
   artist: {
     file: "artist.html",
@@ -42,6 +43,7 @@ const TYPES = {
     path: "projects",
     query: `*[_type=="project" && slug.current==$id && !(_id in path("drafts.**"))][0]{
       title, subtitle, description, coverImage,
+      "blocks": content[_type in ["contentImage","contentFullBleedPhoto","contentTwoColumn","contentGallery"]][0...12]{_type, image, "first": images[0]},
       "editionCover": *[_type=="residency" && project._ref==^._id && defined(coverImage)] | order(year desc)[0].coverImage}`,
   },
 };
@@ -74,16 +76,28 @@ function clip(s, n = 200) {
   return cut.slice(0, Math.max(cut.lastIndexOf(" "), n - 40)).replace(/[\s,;:.–-]+$/, "") + "…";
 }
 
-// Sanity image → 1200×630 JPEG crop, honouring the editor's hotspot if set.
+// Sanity image → path of its 1200×630 preview on our own domain
+// (/og/<id>.jpg, served by api/og-image.mjs, which keeps it small enough for
+// WhatsApp). Honours the editor's hotspot if set. share() prefixes the origin.
 function imageUrl(img) {
   const ref = img && img.asset && img.asset._ref;
   const m = ref && ref.match(/^image-([a-f0-9]+)-(\d+x\d+)-(\w+)$/);
   if (!m) return null;
-  let u = `https://cdn.sanity.io/images/${PROJECT_ID}/${DATASET}/${m[1]}-${m[2]}.${m[3]}?w=1200&h=630&fit=crop&fm=jpg&q=80`;
+  let u = `/og/${m[1]}-${m[2]}-${m[3]}.jpg`;
   if (img.hotspot && typeof img.hotspot.x === "number") {
-    u += `&crop=focalpoint&fp-x=${img.hotspot.x.toFixed(3)}&fp-y=${img.hotspot.y.toFixed(3)}`;
+    u += `?x=${img.hotspot.x.toFixed(3)}&y=${img.hotspot.y.toFixed(3)}`;
   }
   return u;
+}
+
+// First picture in a page's content blocks (image, full-bleed photo,
+// two-column image, or the first picture of a gallery).
+function firstBlockImage(blocks) {
+  for (const b of blocks || []) {
+    const img = b && (b._type === "contentGallery" ? b.first : b.image);
+    if (imageUrl(img)) return img;
+  }
+  return null;
 }
 
 function eventWhen(iso) {
@@ -105,7 +119,9 @@ function describe(type, doc) {
       tab: titleAr && titleEn ? `${titleEn} · ${titleAr} – ${SITE}` : `${titleEn || titleAr} – ${SITE}`,
       title: titleEn || titleAr,
       desc: clip([when, doc.loc && typeof doc.loc === "string" ? doc.loc : en(doc.loc), text].filter(Boolean).join(" · ")) || DEFAULT_DESC,
-      image: imageUrl(doc.cover),
+      // The event page shows its content pictures first (the cover only when
+      // there are none), so the preview uses the first picture on the page.
+      image: imageUrl(firstBlockImage(doc.blocks)) || imageUrl(doc.cover),
       ogType: "article",
     };
   }
@@ -124,7 +140,7 @@ function describe(type, doc) {
     tab: tAr && tEn ? `${tEn} · ${tAr} – ${SITE}` : `${tEn || tAr} – ${SITE}`,
     title: tEn || tAr,
     desc: clip(en(doc.subtitle) ? `${en(doc.subtitle)}. ${en(doc.description)}` : en(doc.description)) || DEFAULT_DESC,
-    image: imageUrl(doc.coverImage) || imageUrl(doc.editionCover),
+    image: imageUrl(doc.coverImage) || imageUrl(doc.editionCover) || imageUrl(firstBlockImage(doc.blocks)),
     ogType: "website",
   };
 }
@@ -141,6 +157,8 @@ export function withMeta(html, { tab, title, desc, image, url, ogType }) {
     `<meta property="og:description" content="${esc(desc)}" id="og-desc-meta">`,
     `<meta property="og:url" content="${esc(url)}">`,
     `<meta property="og:image" content="${esc(image)}" id="og-image-meta">`,
+    `<meta property="og:image:secure_url" content="${esc(image)}">`,
+    `<meta property="og:image:type" content="image/jpeg">`,
     `<meta property="og:image:width" content="1200">`,
     `<meta property="og:image:height" content="630">`,
     `<meta property="og:image:alt" content="${esc(title)}">`,
@@ -193,7 +211,7 @@ export default async function handler(req, res) {
         const m = describe(type, doc);
         html = withMeta(html, {
           ...m,
-          image: m.image || origin + DEFAULT_IMAGE,
+          image: origin + (m.image || DEFAULT_IMAGE),
           url: `${origin}/${cfg.path}/${encodeURIComponent(id)}`,
         });
       }
