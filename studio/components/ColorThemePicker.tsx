@@ -10,6 +10,7 @@ const OPTIONS = [
   {title: 'Reading',     value: 'reading',     bg: '#ffd6c2', ink: '#0a0a16'},
   {title: 'Opening',     value: 'opening',     bg: '#0a0a16', ink: '#f6f3ea'},
   {title: 'Bar',         value: 'bar',         bg: '#e8a33d', ink: '#0a0a16'},
+  {title: 'Dinner',      value: 'dinner',      bg: '#1f7a45', ink: '#f6f3ea'},
   {title: 'Exhibition',  value: 'exhibition',  bg: '#1d24ff', ink: '#f6f3ea'},
   {title: 'Paper',       value: 'paper',       bg: '#fcffe5', ink: '#0a0a16'},
 ]

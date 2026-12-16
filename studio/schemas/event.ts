@@ -57,6 +57,7 @@ export const event = defineType({
           {title: 'Reading', value: 'Reading'},
           {title: 'Opening', value: 'Opening'},
           {title: 'Bar', value: 'Bar'},
+          {title: 'Dinner', value: 'Dinner'},
           {title: 'Open Studio', value: 'Open Studio'},
           {title: 'Exhibition', value: 'Exhibition'},
         ],

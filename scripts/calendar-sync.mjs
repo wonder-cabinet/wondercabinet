@@ -703,6 +703,7 @@ function inferEventType(title) {
     { kw: ["opening"], type: "Opening" },
     { kw: ["performance", "concert", "live"], type: "Performance" },
     { kw: ["reading"], type: "Reading" },
+    { kw: ["dinner", "supper"], type: "Dinner" },
     { kw: ["bar"], type: "Bar" },
   ];
   for (const r of rules) {
