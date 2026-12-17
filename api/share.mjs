@@ -1,4 +1,4 @@
-// Link previews for event, artist and project pages.
+// Link previews for event, artist, project and reservation pages.
 //
 // WhatsApp, Instagram, Facebook, iMessage, Slack, X etc. build their link
 // preview (title, text, image) from the <meta> tags in the HTML they download,
@@ -6,7 +6,8 @@
 // project.html) fill their content in the browser, so on their own every link
 // previewed as the generic site card.
 //
-// vercel.json rewrites /events/:slug, /artists/:slug and /projects/:slug here.
+// vercel.json rewrites /events/:slug, /artists/:slug, /projects/:slug and
+// /reserve/:name/:period here.
 // This function takes the normal page HTML, looks the item up in Sanity, swaps
 // the <head> tags for item-specific ones (tab title, description, Open Graph,
 // Twitter card, canonical URL, 1200×630 image) and returns the page. The page's
@@ -46,7 +47,24 @@ const TYPES = {
       "blocks": content[_type in ["contentImage","contentFullBleedPhoto","contentTwoColumn","contentGallery"]][0...12]{_type, image, "first": images[0]},
       "editionCover": *[_type=="residency" && project._ref==^._id && defined(coverImage)] | order(year desc)[0].coverImage}`,
   },
+  // A reservation page is keyed by its link name plus the month of its first
+  // night (/reserve/fukasa/122026), so every page with that link name is
+  // fetched and the right month is picked in pick().
+  reserve: {
+    file: "reserve/index.html",
+    path: "reserve",
+    query: `*[_type=="reservationPage" && slug.current==$id && !(_id in path("drafts.**"))]{
+      title, headline, intro, "slug": slug.current, nights,
+      "ev": events[0]->{cover, coverImage,
+        "blocks": content[_type in ["contentImage","contentFullBleedPhoto","contentTwoColumn","contentGallery"]][0...12]{_type, image, "first": images[0]}}}`,
+  },
 };
+
+// Same key as reserve/index.html: link name + MMYYYY of the first night.
+function reserveKey(p) {
+  const d = (p.nights || []).map((n) => n && n.date).filter(Boolean).sort()[0];
+  return d ? `${p.slug}/${d.slice(5, 7)}${d.slice(0, 4)}` : null;
+}
 
 const templates = {};
 function template(file) {
@@ -135,6 +153,17 @@ function describe(type, doc) {
       ogType: "profile",
     };
   }
+  if (type === "reserve") {
+    const tEn = en(doc.title) || ar(doc.title);
+    const head = en(doc.headline).split(/\n+/).map((l) => l.trim()).filter(Boolean).join(" · ");
+    return {
+      tab: `${tEn} · Reserve a table · ${SITE}`,
+      title: `${tEn} · Reserve a table`,
+      desc: clip([head, en(doc.intro).split(/\n\s*\n/)[0]].filter(Boolean).join(". ")) || DEFAULT_DESC,
+      image: doc.ev ? imageUrl(firstBlockImage(doc.ev.blocks)) || imageUrl(doc.ev.cover) || imageUrl(doc.ev.coverImage) : null,
+      ogType: "website",
+    };
+  }
   const tEn = en(doc.title), tAr = ar(doc.title);
   return {
     tab: tAr && tEn ? `${tEn} · ${tAr} – ${SITE}` : `${tEn || tAr} – ${SITE}`,
@@ -199,6 +228,8 @@ export default async function handler(req, res) {
   if (!type) return res.status(404).send("Not found");
   const cfg = TYPES[type];
   const id = String(q.id || "").slice(0, 200);
+  // /reserve/:name/:period → look up the link name, then match the month.
+  const [name, period] = type === "reserve" ? id.split("/") : [id];
   let html = template(cfg.file);
 
   const host = String(req.headers["x-forwarded-host"] || req.headers.host || "wondercabinet.space").split(",")[0].trim();
@@ -206,13 +237,14 @@ export default async function handler(req, res) {
 
   if (id) {
     try {
-      const doc = await lookup(cfg.query, id);
+      let doc = await lookup(cfg.query, type === "reserve" ? name : id);
+      if (type === "reserve") doc = (doc || []).find((p) => reserveKey(p) === `${name}/${period}`);
       if (doc) {
         const m = describe(type, doc);
         html = withMeta(html, {
           ...m,
           image: origin + (m.image || DEFAULT_IMAGE),
-          url: `${origin}/${cfg.path}/${encodeURIComponent(id)}`,
+          url: `${origin}/${cfg.path}/${id.split("/").map(encodeURIComponent).join("/")}`,
         });
       }
     } catch (err) {
