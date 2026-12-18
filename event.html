@@ -389,11 +389,11 @@
     const cta = ev.register
       ? (ev.registerEnded
           ? `<span class="ep-register ep-register-disabled" aria-disabled="true"><span class="en-only">${ev.isTable ? 'Booking closed' : 'Registration closed'}</span><span class="ar-only ar">${ev.isTable ? 'الحجز مغلق' : 'التسجيل مغلق'}</span></span>`
-          : `<a href="${ev.register}" class="ep-register" target="_blank"><span class="en-only">${ev.isTable ? 'Book a table →' : 'Register →'}</span><span class="ar-only ar">${ev.isTable ? '← احجز طاولة' : '← التسجيل'}</span></a>`)
+          : `<a href="${ev.register}" class="ep-register" target="_blank"><span class="en-only">${ev.isTable ? 'Reserve a table →' : 'Register →'}</span><span class="ar-only ar">${ev.isTable ? '← احجز طاولة' : '← التسجيل'}</span></a>`)
       : (!ev.isPast
           ? (ev.admissionType === 'ticketed'
               ? (ev.ticketsUrl
-                  ? `<a href="${ev.ticketsUrl}" class="ep-register" target="_blank"><span class="en-only">Tickets →</span><span class="ar-only ar">← تذاكر</span></a>`
+                  ? `<a href="${ev.ticketsUrl}" class="ep-register" target="_blank"><span class="en-only">${ev.isTable ? 'Reserve a table →' : 'Tickets →'}</span><span class="ar-only ar">${ev.isTable ? '← احجز طاولة' : '← تذاكر'}</span></a>`
                   : `<span class="ep-register ep-free"><span class="en-only">Ticketed</span><span class="ar-only ar">تذاكر</span></span>`)
               : ev.admissionType === 'free'
                 ? `<span class="ep-register ep-free"><span class="en-only">Free entry</span><span class="ar-only ar">دخول حرّ</span></span>`
@@ -503,7 +503,7 @@ ${audioBar}
       <span class="en-only">${ev.isTable ? 'Booking closed' : 'Registration closed'}</span><span class="ar-only ar" dir="rtl">${ev.isTable ? 'الحجز مغلق' : 'التسجيل مغلق'}</span>
     </span>`
           : `<a href="${ev.register}" class="ep-register-header" target="_blank" rel="noopener">
-      <span class="en-only">${ev.isTable ? 'Book a table →' : 'Register →'}</span><span class="ar-only ar" dir="rtl">${ev.isTable ? '← احجز طاولة' : '← سجّل الآن'}</span>
+      <span class="en-only">${ev.isTable ? 'Reserve a table →' : 'Register →'}</span><span class="ar-only ar" dir="rtl">${ev.isTable ? '← احجز طاولة' : '← سجّل الآن'}</span>
     </a>`)
       : ""}
     <div class="ep-meta-bottom">
