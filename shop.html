@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en" data-lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Shop – Wonder Cabinet – مجلس العجب</title>
+<meta name="description" content="The Wonder Cabinet shop, coming soon.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Wonder Cabinet">
+<meta property="og:title" content="Shop – Wonder Cabinet" id="og-title-meta">
+<meta property="og:description" content="The Wonder Cabinet shop, coming soon." id="og-desc-meta">
+<meta property="og:url" content="https://wondercabinet.space/shop">
+<meta property="og:image" content="https://wondercabinet.space/assets/share/default.jpg" id="og-image-meta">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/assets/app.css?v=127" />
+<link rel="stylesheet" href="/assets/hover.css?v=4" />
+<style>
+  body{ background: var(--paper); color: var(--ink); min-height: 100vh; }
+  .sh-wrap{ max-width: 1320px; margin: 0 auto; padding: 56px var(--pad) 120px; font-family: var(--ff-sans);
+    min-height: 60vh; display: flex; flex-direction: column; justify-content: center; }
+  .sh-wrap .ar{ font-family: var(--ff-ar); }
+  .sh-kicker{ font-size: 12px; font-weight: 700; text-transform: uppercase; margin: 0 0 16px; }
+  .sh-soon{ font-size: clamp(72px, 18vw, 260px); line-height: .9; font-weight: 700; letter-spacing: -.02em;
+    text-transform: uppercase; margin: 0; }
+  html[data-lang="ar"] .sh-wrap{ direction: rtl; text-align: right; }
+  html[data-lang="ar"] .sh-wrap *{ letter-spacing: 0; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="tpb-logo" href="/">
+      <span class="logo" role="img" aria-label="Wonder Cabinet"></span>
+    </a>
+    <nav class="tpb-nav">
+      <a href="/#programme"><span class="en-only">Programme</span><span class="ar-only ar">البرنامج</span></a>
+      <a href="/projects"><span class="en-only">Projects</span><span class="ar-only ar">مشاريع</span></a>
+      <a href="/bar"><span class="en-only">Bar</span><span class="ar-only ar">بار</span></a>
+      <div class="lang-toggle" role="group" aria-label="Language">
+        <button data-lang-btn="en" aria-pressed="true">EN</button>
+        <button data-lang-btn="ar" aria-pressed="false">AR</button>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<main class="sh-wrap">
+  <p class="sh-kicker"><span class="en-only">Shop</span><span class="ar-only ar">المتجر</span></p>
+  <h1 class="sh-soon"><span class="en-only">Soon</span><span class="ar-only ar" dir="rtl">قريباً</span></h1>
+</main>
+
+<footer class="foot" id="visit"></footer>
+<script src="/assets/footer.js?v=11"></script>
+<script>
+(function(){
+  document.querySelectorAll('[data-lang-btn]').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      document.querySelectorAll('[data-lang-btn]').forEach(function(b){ b.setAttribute('aria-pressed', 'false'); });
+      btn.setAttribute('aria-pressed', 'true');
+      document.documentElement.setAttribute('data-lang', btn.dataset.langBtn);
+      try { localStorage.setItem('twc-lang', btn.dataset.langBtn); } catch (e) {}
+    });
+  });
+  try {
+    var saved = localStorage.getItem('twc-lang');
+    if (saved) {
+      document.documentElement.setAttribute('data-lang', saved);
+      document.querySelectorAll('[data-lang-btn]').forEach(function(b){ b.setAttribute('aria-pressed', String(b.dataset.langBtn === saved)); });
+    }
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>
