@@ -22,7 +22,9 @@
   .ct-wrap .ar{ font-family: var(--ff-ar); }
   .ct-hero{ width: 100%; height: clamp(260px, 56vw, 78vh); overflow: hidden; background: var(--night); }
   .ct-hero video{ display: block; width: 100%; height: 100%; object-fit: cover; }
-  .ct-h1{ font-size: var(--wc-title-size); line-height: 1; font-weight: 700; letter-spacing: -.01em; margin: 0 0 24px; }
+  .ct-h1{ font-size: clamp(52px, 9vw, 128px); line-height: .95; font-weight: 700; letter-spacing: -.01em; text-transform: uppercase; margin: 0 0 32px; }
+  .ct-hl{ font-size: clamp(19px, 2.1vw, 24px) !important; line-height: 1.45 !important; font-weight: 700; margin: 1.4em 0 !important; }
+  .ct-hl span{ background: var(--highlight); padding: .08em .2em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
   .ct-intro{ font-size: clamp(19px, 2.1vw, 24px); line-height: 1.35; margin: 0 0 32px; }
   .ct-body p{ font-size: 17px; line-height: 1.55; margin: 0 0 1em; }
   .ct-give{ border: 2px solid var(--ink); padding: 24px; margin: 40px 0; }
@@ -143,8 +145,14 @@
     var ar = (d && d.ar && d.ar.trim()) || f.ar || en;
     return { en: en, ar: ar };
   }
+  // Paragraphs shown highlighted (yellow marker), matched by how they start.
+  var HIGHLIGHT = [/^By supporting Wonder Cabinet/i, /^من خلال دعمكم لمجلس العجب/];
   function paras(t){ return t.split(/\n\s*\n/).map(function(p){ return p.trim(); }).filter(Boolean)
-    .map(function(p){ return '<p>' + esc(p).replace(/\n/g, '<br>') + '</p>'; }).join(''); }
+    .map(function(p){
+      var html = esc(p).replace(/\n/g, '<br>');
+      var hl = HIGHLIGHT.some(function(r){ return r.test(p); });
+      return hl ? '<p class="ct-hl"><span>' + html + '</span></p>' : '<p>' + html + '</p>';
+    }).join(''); }
 
   function renderText(){
     document.querySelectorAll('[data-f]').forEach(function(el){
