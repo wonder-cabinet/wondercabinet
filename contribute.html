@@ -24,7 +24,7 @@
   .ct-hero video{ display: block; width: 100%; height: 100%; object-fit: cover; }
   .ct-wrap{ container-type: inline-size; }
   /* Title spans the text column: 16cqi = 16% of the column width, so CONTRIBUTE ends where the text does */
-  .ct-h1{ font-size: clamp(40px, 8vw, 104px); font-size: 16cqi; line-height: .95; font-weight: 700; letter-spacing: -.01em; text-transform: uppercase; margin: 0 0 32px; }
+  .ct-h1{ font-size: clamp(40px, 8vw, 104px); font-size: 15.4cqi; line-height: .95; font-weight: 700; letter-spacing: -.01em; text-transform: uppercase; margin: 0 0 32px; }
   .ct-hl{ font-size: clamp(20px, 2.3vw, 26px) !important; line-height: 1.5 !important; font-weight: 700; margin: 1.4em 0 !important; }
   .ct-hl span{ background: var(--ink); color: var(--paper); padding: .1em .25em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
   .ct-intro{ font-size: clamp(19px, 2.1vw, 24px); line-height: 1.35; margin: 0 0 32px; }
@@ -263,6 +263,7 @@
     return {
       nonprofitSlug: SLUG,
       defaultDonationAmount: state.amount,
+      amount: state.amount,
       defaultFrequency: state.freq === 'MONTHLY' ? 'monthly' : 'once',
       addAmounts: amounts(),
       primaryColor: '#' + THEME,
@@ -280,10 +281,8 @@
     var api = window.everyDotOrgDonateButton;
     if (!popupReady || !api) return;            // fall back to the plain link
     try {
-      // Rebuild the widget with the current choice and open it (show: true),
-      // because setOptions alone left the amount empty in testing.
-      var o = popupOptions(); o.show = true;
-      api.createWidget(o);
+      api.setOptions(popupOptions());
+      if (typeof api.showWidget === 'function') api.showWidget(); else api.show();
       e.preventDefault();
     } catch (err) { console.warn('[WC] Every.org pop-up failed, opening the page instead', err); }
   });
