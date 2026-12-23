@@ -182,6 +182,15 @@ export const structure = (S: StructureBuilder) =>
             .documentId('aboutSection')
         ),
 
+      // ── CONTRIBUTE (singleton) ───────────────────────
+      S.listItem()
+        .title('Contribute page')
+        .child(
+          S.document()
+            .schemaType('contributePage')
+            .documentId('contributePage')
+        ),
+
       // ── SETTINGS (singleton) ─────────────────────────
       S.listItem()
         .title('Site Settings')

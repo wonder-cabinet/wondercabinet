@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en" data-lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Contribute – Wonder Cabinet – مجلس العجب</title>
+<meta name="description" content="Support Wonder Cabinet, a space for artistic production, social and cultural development in Bethlehem, Palestine.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Wonder Cabinet">
+<meta property="og:title" content="Contribute – Wonder Cabinet" id="og-title-meta">
+<meta property="og:description" content="Support Wonder Cabinet, a space for artistic production, social and cultural development in Bethlehem, Palestine." id="og-desc-meta">
+<meta property="og:url" content="https://wondercabinet.space/contribute">
+<meta property="og:image" content="https://wondercabinet.space/assets/share/default.jpg" id="og-image-meta">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/assets/app.css?v=127" />
+<link rel="stylesheet" href="/assets/hover.css?v=4" />
+<style>
+  body{ background: var(--paper); color: var(--ink); min-height: 100vh; }
+  .ct-wrap{ max-width: 760px; margin: 0 auto; padding: 56px var(--pad) 96px; font-family: var(--ff-sans); }
+  .ct-wrap .ar{ font-family: var(--ff-ar); }
+  .ct-h1{ font-size: var(--wc-title-size); line-height: 1; font-weight: 700; letter-spacing: -.01em; margin: 0 0 24px; }
+  .ct-intro{ font-size: clamp(19px, 2.1vw, 24px); line-height: 1.35; margin: 0 0 32px; }
+  .ct-body p{ font-size: 17px; line-height: 1.55; margin: 0 0 1em; }
+  .ct-give{ border: 2px solid var(--ink); padding: 24px; margin: 40px 0; }
+  .ct-label{ font-size: 12px; font-weight: 700; text-transform: uppercase; margin: 0 0 12px; }
+  .ct-row{ display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; }
+  .ct-chip{ font: inherit; font-size: 16px; background: transparent; color: var(--ink); border: 2px solid var(--ink);
+    padding: 10px 16px; cursor: pointer; border-radius: 0; -webkit-appearance: none; }
+  .ct-chip[aria-pressed="true"]{ background: var(--ink); color: var(--paper); }
+  .ct-other{ display: inline-flex; align-items: center; border: 2px solid var(--ink); padding: 0 0 0 12px; font-size: 16px; }
+  .ct-other input{ font: inherit; width: 90px; border: 0; background: transparent; color: var(--ink); padding: 10px 12px 10px 4px; outline-offset: 2px; }
+  .ct-donate{ display: inline-block; font-size: 18px; font-weight: 700; background: var(--ink); color: var(--paper);
+    padding: 14px 28px; text-decoration: none; border: 2px solid var(--ink); }
+  .ct-donate:hover{ background: var(--paper); color: var(--ink); }
+  .ct-note{ font-size: 13px; line-height: 1.5; opacity: .85; margin: 16px 0 0; }
+  .ct-note p{ margin: 0 0 .6em; }
+  .ct-h2{ font-size: 22px; font-weight: 700; margin: 48px 0 12px; }
+  .ct-other-ways p{ font-size: 16px; line-height: 1.55; margin: 0 0 1em; }
+  .ct-contact a{ color: var(--ink); }
+  html[data-lang="ar"] .ct-wrap{ direction: rtl; text-align: right; }
+  html[data-lang="ar"] .ct-wrap *{ letter-spacing: 0; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="tpb-logo" href="/">
+      <span class="logo" role="img" aria-label="Wonder Cabinet"></span>
+    </a>
+    <nav class="tpb-nav">
+      <a href="/#programme"><span class="en-only">Programme</span><span class="ar-only ar">البرنامج</span></a>
+      <a href="/projects"><span class="en-only">Projects</span><span class="ar-only ar">مشاريع</span></a>
+      <a href="/bar"><span class="en-only">Bar</span><span class="ar-only ar">بار</span></a>
+      <div class="lang-toggle" role="group" aria-label="Language">
+        <button data-lang-btn="en" aria-pressed="true">EN</button>
+        <button data-lang-btn="ar" aria-pressed="false">AR</button>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<main class="ct-wrap">
+  <h1 class="ct-h1" data-f="heading"></h1>
+  <p class="ct-intro" data-f="intro"></p>
+  <div class="ct-body" data-f="body" data-paras></div>
+
+  <section class="ct-give" aria-labelledby="ct-give-label">
+    <p class="ct-label" id="ct-give-label"><span class="en-only">How often</span><span class="ar-only ar">كم مرة</span></p>
+    <div class="ct-row" id="ct-freq">
+      <button type="button" class="ct-chip" data-freq="ONCE" aria-pressed="true"><span class="en-only">One time</span><span class="ar-only ar">مرة واحدة</span></button>
+      <button type="button" class="ct-chip" data-freq="MONTHLY" aria-pressed="false"><span class="en-only">Monthly</span><span class="ar-only ar">شهرياً</span></button>
+    </div>
+    <p class="ct-label"><span class="en-only">Amount (USD)</span><span class="ar-only ar">المبلغ (دولار أمريكي)</span></p>
+    <div class="ct-row" id="ct-amounts"></div>
+    <a class="ct-donate" id="ct-donate" href="https://www.every.org/the-wonder-cabinet#/donate" rel="noopener">
+      <span class="en-only">Donate</span><span class="ar-only ar">تبرّعوا</span>
+    </a>
+    <div class="ct-note" data-f="givingNote" data-paras></div>
+  </section>
+
+  <div id="ct-other-wrap" hidden>
+    <h2 class="ct-h2"><span class="en-only">Other ways to give</span><span class="ar-only ar">طرق أخرى للمساهمة</span></h2>
+    <div class="ct-other-ways" data-f="otherWays" data-paras></div>
+  </div>
+
+  <p class="ct-contact">
+    <span class="en-only">For larger gifts, partnerships or questions, write to us at</span>
+    <span class="ar-only ar">للتبرعات الكبيرة أو الشراكات أو أي سؤال، راسلونا على</span>
+    <a id="ct-email" href="mailto:office@wondercabinet.space" dir="ltr">office@wondercabinet.space</a>
+  </p>
+</main>
+
+<footer class="foot" id="visit"></footer>
+<script src="/assets/footer.js?v=11"></script>
+<script>
+(function(){
+  // Fallback text, shown for any field left empty in Sanity (Studio → Contribute page).
+  var FALLBACK = {
+    heading: { en: 'Contribute', ar: 'ساهموا' },
+    intro: {
+      en: 'Wonder Cabinet is a space for artistic production, social and cultural development in Bethlehem, Palestine.',
+      ar: 'مجلس العجب مساحة للإنتاج الفني والتنمية الاجتماعية والثقافية في بيت لحم، فلسطين.'
+    },
+    body: {
+      en: 'Your contribution supports artists, residencies and the public program at Wonder Cabinet.',
+      ar: 'مساهمتكم تدعم الفنانين والإقامات الفنية والبرنامج العام في مجلس العجب.'
+    },
+    givingNote: {
+      en: 'Donations are made through Every.org, by card, PayPal, Apple Pay, Google Pay, bank transfer and more. Every.org is a US public charity, so donations from the US can be tax-deductible.',
+      ar: 'تتم التبرعات عبر منصة Every.org، بالبطاقة أو PayPal أو Apple Pay أو Google Pay أو التحويل البنكي وغيرها. Every.org جمعية خيرية عامة أمريكية، لذا قد تكون التبرعات من الولايات المتحدة معفاة من الضرائب.'
+    },
+    otherWays: { en: '', ar: '' },
+  };
+  var DEFAULT_AMOUNTS = [25, 50, 100, 250];
+  var SLUG = 'the-wonder-cabinet';
+  var THEME = '1d24ff';
+
+  var state = { freq: 'ONCE', amount: 50, doc: null };
+
+  function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function pick(field){
+    var d = state.doc && state.doc[field];
+    var f = FALLBACK[field] || {en:'', ar:''};
+    var en = (d && d.en && d.en.trim()) || f.en;
+    var ar = (d && d.ar && d.ar.trim()) || f.ar || en;
+    return { en: en, ar: ar };
+  }
+  function paras(t){ return t.split(/\n\s*\n/).map(function(p){ return p.trim(); }).filter(Boolean)
+    .map(function(p){ return '<p>' + esc(p).replace(/\n/g, '<br>') + '</p>'; }).join(''); }
+
+  function renderText(){
+    document.querySelectorAll('[data-f]').forEach(function(el){
+      var v = pick(el.dataset.f);
+      if (el.hasAttribute('data-paras')) {
+        el.innerHTML = '<div class="en-only">' + paras(v.en) + '</div><div class="ar-only ar" dir="rtl">' + paras(v.ar) + '</div>';
+      } else {
+        el.innerHTML = '<span class="en-only">' + esc(v.en) + '</span><span class="ar-only ar" dir="rtl">' + esc(v.ar) + '</span>';
+      }
+    });
+    var ow = pick('otherWays');
+    document.getElementById('ct-other-wrap').hidden = !(ow.en || ow.ar);
+    var email = (state.doc && state.doc.contactEmail) || 'office@wondercabinet.space';
+    var a = document.getElementById('ct-email'); a.href = 'mailto:' + email; a.textContent = email;
+    if (state.doc && state.doc.everyOrgSlug && /^[a-z0-9-]+$/i.test(state.doc.everyOrgSlug)) SLUG = state.doc.everyOrgSlug;
+  }
+
+  function amounts(){
+    var a = (state.doc && Array.isArray(state.doc.amounts) && state.doc.amounts.filter(function(n){ return n > 0; })) || [];
+    return a.length ? a.slice(0, 5) : DEFAULT_AMOUNTS;
+  }
+  function renderAmounts(){
+    var list = amounts();
+    if (list.indexOf(state.amount) < 0 && !state.custom) state.amount = list[Math.min(1, list.length - 1)];
+    var row = document.getElementById('ct-amounts');
+    row.innerHTML = list.map(function(n){
+      return '<button type="button" class="ct-chip" data-amt="' + n + '" aria-pressed="' + (!state.custom && n === state.amount) + '">$' + n + '</button>';
+    }).join('') +
+      '<label class="ct-other"><span class="en-only">Other $</span><span class="ar-only ar">مبلغ آخر $</span>' +
+      '<input type="number" min="1" step="1" inputmode="numeric" id="ct-custom" aria-label="Other amount in US dollars" dir="ltr"></label>';
+    row.querySelectorAll('[data-amt]').forEach(function(b){
+      b.addEventListener('click', function(){ state.custom = false; state.amount = Number(b.dataset.amt); document.getElementById('ct-custom').value = ''; renderPressed(); updateLink(); });
+    });
+    document.getElementById('ct-custom').addEventListener('input', function(e){
+      var v = Math.round(Number(e.target.value));
+      if (v > 0) { state.custom = true; state.amount = v; } else { state.custom = false; state.amount = list[Math.min(1, list.length - 1)]; }
+      renderPressed(); updateLink();
+    });
+  }
+  function renderPressed(){
+    document.querySelectorAll('#ct-amounts [data-amt]').forEach(function(b){ b.setAttribute('aria-pressed', String(!state.custom && Number(b.dataset.amt) === state.amount)); });
+    document.querySelectorAll('#ct-freq [data-freq]').forEach(function(b){ b.setAttribute('aria-pressed', String(b.dataset.freq === state.freq)); });
+  }
+
+  // Every.org donate link: https://www.every.org/<slug>?params#/donate
+  // (docs.every.org/docs/donate-link). button.js opens it as an overlay on our page;
+  // without the script the link simply opens Every.org's own donation page.
+  function donateUrl(){
+    var q = new URLSearchParams({
+      amount: String(state.amount),
+      frequency: state.freq,
+      suggestedAmounts: amounts().join(','),
+      theme_color: THEME,
+      success_url: location.origin + '/contribute?thanks=1',
+      exit_url: location.origin + '/contribute',
+    });
+    return 'https://www.every.org/' + encodeURIComponent(SLUG) + '?' + q.toString() + '#/donate';
+  }
+  function updateLink(){ document.getElementById('ct-donate').href = donateUrl(); }
+
+  document.querySelectorAll('#ct-freq [data-freq]').forEach(function(b){
+    b.addEventListener('click', function(){ state.freq = b.dataset.freq; renderPressed(); updateLink(); });
+  });
+
+  function renderAll(){ renderText(); renderAmounts(); renderPressed(); updateLink(); }
+  renderAll();
+
+  if (/[?&]thanks=1/.test(location.search)) {
+    var t = document.createElement('p'); t.className = 'ct-intro';
+    t.innerHTML = '<strong><span class="en-only">Thank you for your contribution.</span><span class="ar-only ar" dir="rtl">شكراً لمساهمتكم.</span></strong>';
+    document.querySelector('.ct-wrap').insertBefore(t, document.querySelector('.ct-intro'));
+  }
+
+  var BASE = 'https://xdtj605l.api.sanity.io/v2024-01-01/data/query/production?query=';
+  fetch(BASE + encodeURIComponent('*[_id == "contributePage"][0]{heading, intro, body, everyOrgSlug, amounts, givingNote, otherWays, contactEmail}'))
+    .then(function(r){ return r.json(); })
+    .then(function(j){ if (j && j.result) { state.doc = j.result; renderAll(); } })
+    .catch(function(e){ console.warn('[WC] contribute page fetch failed', e); });
+
+  // Every.org overlay script (loads after our link is set up).
+  var s = document.createElement('script'); s.async = true; s.defer = true;
+  s.src = 'https://embeds.every.org/0.4/button.js'; document.head.appendChild(s);
+
+  // Language toggle (same as the other pages)
+  document.querySelectorAll('[data-lang-btn]').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      document.querySelectorAll('[data-lang-btn]').forEach(function(b){ b.setAttribute('aria-pressed', 'false'); });
+      btn.setAttribute('aria-pressed', 'true');
+      document.documentElement.setAttribute('data-lang', btn.dataset.langBtn);
+      try { localStorage.setItem('twc-lang', btn.dataset.langBtn); } catch (e) {}
+    });
+  });
+  try {
+    var saved = localStorage.getItem('twc-lang');
+    if (saved) {
+      document.documentElement.setAttribute('data-lang', saved);
+      document.querySelectorAll('[data-lang-btn]').forEach(function(b){ b.setAttribute('aria-pressed', String(b.dataset.langBtn === saved)); });
+    }
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>
