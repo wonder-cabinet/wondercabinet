@@ -34,7 +34,14 @@
     padding: 10px 16px; cursor: pointer; border-radius: 0; -webkit-appearance: none; }
   .ct-chip[aria-pressed="true"]{ background: var(--ink); color: var(--paper); }
   .ct-other{ display: inline-flex; align-items: center; border: 2px solid var(--ink); padding: 0 0 0 12px; font-size: 16px; }
-  .ct-other input{ font: inherit; width: 90px; border: 0; background: transparent; color: var(--ink); padding: 10px 12px 10px 4px; outline-offset: 2px; }
+  .ct-other input{ font: inherit; width: 90px; border: 0; border-radius: 0; background: transparent; color: inherit; padding: 10px 12px 10px 4px;
+    outline: none; box-shadow: none; -webkit-appearance: none; -moz-appearance: textfield; appearance: textfield; }
+  .ct-other input::-webkit-outer-spin-button, .ct-other input::-webkit-inner-spin-button{ -webkit-appearance: none; margin: 0; }
+  .ct-other input:focus, .ct-other input:focus-visible{ outline: none; box-shadow: none; }
+  .ct-other input::placeholder{ color: inherit; opacity: .6; }
+  /* Focused, or holding an amount: same look as a selected amount button */
+  .ct-other:focus-within, .ct-other.is-on{ background: var(--ink); color: var(--paper); }
+  .ct-other{ color: var(--ink); cursor: text; }
   .ct-donate{ display: inline-block; font-size: 18px; font-weight: 700; background: var(--ink); color: var(--paper);
     padding: 14px 28px; text-decoration: none; border: 2px solid var(--ink); }
   .ct-donate:hover{ background: var(--paper); color: var(--ink); }
@@ -183,11 +190,12 @@
       '<label class="ct-other"><span class="en-only">Other $</span><span class="ar-only ar">مبلغ آخر $</span>' +
       '<input type="number" min="1" step="1" inputmode="numeric" id="ct-custom" aria-label="Other amount in US dollars" dir="ltr"></label>';
     row.querySelectorAll('[data-amt]').forEach(function(b){
-      b.addEventListener('click', function(){ state.custom = false; state.amount = Number(b.dataset.amt); document.getElementById('ct-custom').value = ''; renderPressed(); updateLink(); });
+      b.addEventListener('click', function(){ state.custom = false; state.amount = Number(b.dataset.amt); var c = document.getElementById('ct-custom'); c.value = ''; c.parentNode.classList.remove('is-on'); renderPressed(); updateLink(); });
     });
     document.getElementById('ct-custom').addEventListener('input', function(e){
       var v = Math.round(Number(e.target.value));
       if (v > 0) { state.custom = true; state.amount = v; } else { state.custom = false; state.amount = list[Math.min(1, list.length - 1)]; }
+      e.target.parentNode.classList.toggle('is-on', v > 0);
       renderPressed(); updateLink();
     });
   }
