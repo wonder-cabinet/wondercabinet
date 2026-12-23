@@ -189,8 +189,7 @@
   }
 
   // Every.org donate link: https://www.every.org/<slug>?params#/donate
-  // (docs.every.org/docs/donate-link). button.js opens it as an overlay on our page;
-  // without the script the link simply opens Every.org's own donation page.
+  // (docs.every.org/docs/donate-link), opened on Every.org itself.
   function donateUrl(){
     var q = new URLSearchParams({
       amount: String(state.amount),
@@ -237,9 +236,8 @@
     })
     .catch(function(e){ console.warn('[WC] contribute page fetch failed', e); });
 
-  // Every.org overlay script (loads after our link is set up).
-  var s = document.createElement('script'); s.async = true; s.defer = true;
-  s.src = 'https://embeds.every.org/0.4/button.js'; document.head.appendChild(s);
+  // No Every.org overlay script: it reads the link once on load, so a changed
+  // amount or frequency was ignored. The link opens Every.org's own donation page.
 
   // Language toggle (same as the other pages)
   document.querySelectorAll('[data-lang-btn]').forEach(function(btn){
