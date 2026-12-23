@@ -182,8 +182,11 @@
   function action(doc) {
     var reg = safeUrl(doc.registerUrl), tix = safeUrl(doc.ticketsUrl);
     var isTable = /^(dinner|lunch|brunch|restaurant|supper)/i.test(doc.eventType || "") || /\/reserve(\/|\?|$)/i.test(reg);
-    if (reg) return isTable ? { url: reg, en: "Book a table", ar: "احجز طاولة" } : { url: reg, en: "Register", ar: "التسجيل" };
-    if (doc.admissionType === "ticketed" && tix) return { url: tix, en: "Tickets", ar: "تذاكر" };
+    if (reg && isTable) return { url: reg, en: "Book a table", ar: "احجز طاولة" };
+    // A ticket shop link reads "Tickets" even when it was put in the Registration field.
+    var ticketed = doc.admissionType === "ticketed" || /tzkrti\.com/i.test(reg);
+    if (ticketed && (tix || reg)) return { url: tix || reg, en: "Tickets", ar: "تذاكر" };
+    if (reg) return { url: reg, en: "Register", ar: "التسجيل" };
     return null;
   }
 
@@ -246,10 +249,6 @@
     document.getElementById("lkMore").innerHTML = items
       .filter(function (it) { return !pinned[it[0].replace(/\/+$/, "")]; })
       .map(function (it) { return btn(it[0], it[1], it[2]); }).join("");
-    if (settings && settings.hours && settings.hours.en && settings.address && settings.address.en) {
-      var a = settings.address.en.split("\n").slice(0, 2).join(", "), aAr = settings.address.ar ? settings.address.ar.split("\n").slice(0, 2).join("، ") : "";
-      document.getElementById("lkFoot").innerHTML = both(a + " · " + settings.hours.en, aAr && settings.hours.ar ? aAr + " · " + settings.hours.ar : "");
-    }
   }
 
   renderMore(null); // standing links show at once, even before Sanity answers
