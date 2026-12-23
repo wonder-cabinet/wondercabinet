@@ -53,7 +53,7 @@
         <a href="/projects">Projects</a>
         <a href="/bar">The Bar</a>
         <a href="/">Archive</a>
-        <a href="/">Contribute</a>
+        <a href="/contribute">Contribute</a>
         <a href="/">About</a>
       </div>
     </div>
