@@ -20,6 +20,8 @@
   body{ background: var(--paper); color: var(--ink); min-height: 100vh; }
   .ct-wrap{ max-width: 760px; margin: 0 auto; padding: 56px var(--pad) 96px; font-family: var(--ff-sans); }
   .ct-wrap .ar{ font-family: var(--ff-ar); }
+  .ct-hero{ width: 100%; height: clamp(260px, 56vw, 78vh); overflow: hidden; background: var(--night); }
+  .ct-hero video{ display: block; width: 100%; height: 100%; object-fit: cover; }
   .ct-h1{ font-size: var(--wc-title-size); line-height: 1; font-weight: 700; letter-spacing: -.01em; margin: 0 0 24px; }
   .ct-intro{ font-size: clamp(19px, 2.1vw, 24px); line-height: 1.35; margin: 0 0 32px; }
   .ct-body p{ font-size: 17px; line-height: 1.55; margin: 0 0 1em; }
@@ -67,6 +69,10 @@
     </nav>
   </div>
 </header>
+
+<div class="ct-hero" id="ct-hero" hidden>
+  <video id="ct-video" muted loop playsinline autoplay preload="metadata" aria-hidden="true"></video>
+</div>
 
 <main class="ct-wrap">
   <h1 class="ct-h1" data-f="heading"></h1>
@@ -211,10 +217,24 @@
     document.querySelector('.ct-wrap').insertBefore(t, document.querySelector('.ct-body'));
   }
 
+  // Full-width video of Wonder Cabinet. Uses the page's own video if one is set in
+  // the Studio (Contribute page > Video), otherwise the homepage About video.
+  function showVideo(url){
+    if (!url || !/^https:\/\/cdn\.sanity\.io\//.test(url)) return;
+    var v = document.getElementById('ct-video'), hero = document.getElementById('ct-hero');
+    v.addEventListener('error', function(){ hero.hidden = true; }, { once: true });
+    v.src = url; hero.hidden = false;
+    var p = v.play(); if (p && p.catch) p.catch(function(){});
+  }
+
   var BASE = 'https://xdtj605l.api.sanity.io/v2024-01-01/data/query/production?query=';
-  fetch(BASE + encodeURIComponent('*[_id == "contributePage"][0]{heading, intro, body, everyOrgSlug, amounts, givingNote, otherWays}'))
+  fetch(BASE + encodeURIComponent('{"page": *[_id == "contributePage"][0]{heading, intro, body, everyOrgSlug, amounts, givingNote, otherWays, "video": video.asset->url}, "aboutVideo": *[_type == "aboutSection"][0].backgroundVideo.asset->url}'))
     .then(function(r){ return r.json(); })
-    .then(function(j){ if (j && j.result) { state.doc = j.result; renderAll(); } })
+    .then(function(j){
+      var r = (j && j.result) || {};
+      if (r.page) { state.doc = r.page; renderAll(); }
+      showVideo((r.page && r.page.video) || r.aboutVideo);
+    })
     .catch(function(e){ console.warn('[WC] contribute page fetch failed', e); });
 
   // Every.org overlay script (loads after our link is set up).

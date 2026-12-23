@@ -17,6 +17,13 @@ export const contributePage = defineType({
       type: 'localeString',
     }),
     defineField({
+      name: 'video',
+      title: 'Video (full width, top of page)',
+      description: 'Optional. Leave empty to use the homepage About video. MP4 (H.264), ideally 720p and under 10 MB.',
+      type: 'file',
+      options: {accept: 'video/mp4,video/webm,video/quicktime'},
+    }),
+    defineField({
       name: 'intro',
       title: 'Intro',
       description: 'Optional. One or two lines under the heading, in larger type.',
