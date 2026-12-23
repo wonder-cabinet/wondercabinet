@@ -47,5 +47,13 @@ export const siteSettings = defineType({
       type: 'array',
       of: [{type: 'linkItem'}],
     }),
+    defineField({
+      name: 'bioLinks',
+      title: 'Link in bio: pinned buttons',
+      description:
+        'Buttons shown at the top of wondercabinet.space/links (the Instagram link-in-bio page), in this order. Upcoming events appear below them by themselves, with their Tickets / Register / Book a table links, so you don\'t need to add events here.',
+      type: 'array',
+      of: [{type: 'bioLink'}],
+    }),
   ],
 })

@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en" data-lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>Wonder Cabinet – مجلس العجب · Links</title>
+<meta name="description" content="What's on at Wonder Cabinet, Bethlehem: upcoming events, tickets, radio and news.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Wonder Cabinet">
+<meta property="og:title" content="Wonder Cabinet – مجلس العجب">
+<meta property="og:description" content="What's on at Wonder Cabinet, Bethlehem: upcoming events, tickets, radio and news.">
+<meta property="og:url" content="https://www.wondercabinet.space/links">
+<meta property="og:image" content="https://www.wondercabinet.space/assets/share/default.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://www.wondercabinet.space/links">
+<link rel="stylesheet" href="/assets/app.css?v=127" />
+<style>
+  /* Link-in-bio page (Instagram). Fills itself: pinned buttons from
+     Site Settings > "Link in bio: pinned buttons", then every upcoming
+     event from Sanity with its own Tickets / Register / Book a table link,
+     then the standing links. Nothing here needs editing per event. */
+  body{ background: var(--bg); color: var(--ink); margin: 0; }
+  .lk{ max-width: 560px; margin: 0 auto; padding: 22px 18px calc(40px + env(safe-area-inset-bottom)); }
+  .lk-top{ display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .lk-brand{ display: flex; align-items: center; gap: 12px; color: var(--ink); text-decoration: none; }
+  .lk-brand .logo{ width: 46px; height: 46px; }
+  .lk-name{ font-weight: 700; font-size: 15px; line-height: 1.15; text-transform: uppercase; }
+  .lk-name .ar{ display: block; font-family: var(--ff-ar); font-size: 20px; text-transform: none; }
+  html[data-lang="en"] .lk-name .ar{ display: block !important; } /* name shows in both languages */
+  .lk-tag{ margin: 14px 0 22px; font-size: 14px; line-height: 1.4; }
+
+  .lk-sec{ margin: 26px 0 0; }
+  .lk-head{ font-size: 12px; font-weight: 700; text-transform: uppercase; display: flex; gap: 12px; align-items: center; margin: 0 0 10px; }
+  html[data-lang="ar"] .lk-head{ font-size: 16px; }
+  .lk-head::after{ content: ""; flex: 1; height: 2px; background: var(--ink); }
+
+  .lk-btn{
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    min-height: 54px; box-sizing: border-box; padding: 12px 16px; margin: 0 0 10px;
+    border: 2px solid var(--ink); color: var(--ink); background: var(--bg);
+    text-decoration: none; font-weight: 700; font-size: 15px; line-height: 1.25;
+    transition: background .15s, color .15s;
+  }
+  .lk-btn:hover, .lk-btn:focus-visible{ background: var(--ink); color: var(--bg); outline: none; }
+  .lk-btn.is-hi{ background: var(--highlight); }
+  .lk-btn.is-hi:hover{ background: var(--ink); }
+  .lk-btn .arw{ flex-shrink: 0; }
+  html[data-lang="ar"] .lk-btn{ font-size: 18px; }
+
+  /* Event rows: the whole row opens the event page; the action on the
+     right (Tickets / Register / Book a table) goes straight to that link. */
+  .lk-ev{ display: flex; border: 2px solid var(--ink); margin: 0 0 10px; background: var(--bg); }
+  .lk-ev-main{ flex: 1; min-width: 0; display: block; padding: 10px 14px; color: var(--ink); text-decoration: none; }
+  .lk-ev-main:hover{ background: var(--ink); color: var(--bg); }
+  .lk-ev-when{ font-size: 12px; font-weight: 700; text-transform: uppercase; }
+  html[data-lang="ar"] .lk-ev-when{ font-size: 14px; text-transform: none; }
+  .lk-ev-title{ display: block; font-size: 16px; font-weight: 700; line-height: 1.25; margin-top: 3px; overflow-wrap: anywhere; }
+  html[data-lang="ar"] .lk-ev-title{ font-size: 19px; }
+  .lk-ev-type{ display: block; font-size: 12px; margin-top: 3px; }
+  .lk-ev-act{
+    flex-shrink: 0; display: flex; align-items: center; padding: 0 14px;
+    border-left: 2px solid var(--ink); color: var(--ink); background: var(--highlight);
+    font-weight: 700; font-size: 13px; text-decoration: none; text-transform: uppercase; white-space: nowrap;
+  }
+  html[data-lang="ar"] .lk-ev-act{ border-left: none; border-right: 2px solid var(--ink); font-size: 16px; text-transform: none; }
+  .lk-ev-act:hover{ background: var(--ink); color: var(--bg); }
+  .lk-empty{ font-size: 14px; margin: 0 0 10px; }
+  .lk-loading{ height: 54px; border: 2px dashed var(--ink); opacity: .35; margin: 0 0 10px; }
+
+  .lk-news{ border: 2px solid var(--ink); padding: 14px 16px; }
+  .lk-news p{ margin: 0 0 10px; font-size: 14px; }
+  .lk-news form{ display: flex; gap: 8px; flex-wrap: wrap; }
+  .lk-news input[type=email]{ flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 10px; border: 2px solid var(--ink); background: var(--bg); color: var(--ink); border-radius: 0; }
+  .lk-news button{ font: inherit; font-weight: 700; padding: 10px 14px; border: 2px solid var(--ink); background: var(--ink); color: var(--bg); cursor: pointer; border-radius: 0; }
+  .lk-news .msg{ flex-basis: 100%; margin: 4px 0 0; font-size: 13px; min-height: 1em; }
+  .lk-news .msg.is-bad{ color: var(--orange); }
+
+  .lk-foot{ margin-top: 30px; font-size: 13px; line-height: 1.5; }
+  .lk-foot a{ color: var(--ink); }
+  html[data-lang="ar"] .lk{ direction: rtl; }
+  html[data-lang="ar"] .lk-top{ direction: ltr; } /* logo stays on the left, toggle on the right */
+</style>
+</head>
+<body>
+<main class="lk">
+  <div class="lk-top">
+    <a class="lk-brand" href="/">
+      <span class="logo" role="img" aria-label="Wonder Cabinet"></span>
+      <span class="lk-name">Wonder Cabinet<span class="ar" dir="rtl">مجلس العجب</span></span>
+    </a>
+    <div class="lang-toggle" role="group" aria-label="Language">
+      <button data-lang-btn="en" aria-pressed="true">EN</button>
+      <button data-lang-btn="ar" aria-pressed="false">AR</button>
+    </div>
+  </div>
+  <p class="lk-tag"><span class="en-only">A space for art production and cultural development in Bethlehem, Palestine.</span><span class="ar-only ar" dir="rtl">فضاء للإنتاج الفني والتنمية الثقافية في بيت لحم، فلسطين.</span></p>
+
+  <section class="lk-sec" id="lkPinned" hidden></section>
+
+  <section class="lk-sec">
+    <h2 class="lk-head"><span class="en-only">Coming up</span><span class="ar-only ar" dir="rtl">قريباً</span></h2>
+    <div id="lkEvents"><div class="lk-loading"></div><div class="lk-loading"></div><div class="lk-loading"></div></div>
+  </section>
+
+  <section class="lk-sec">
+    <h2 class="lk-head"><span class="en-only">More</span><span class="ar-only ar" dir="rtl">المزيد</span></h2>
+    <div id="lkMore"></div>
+  </section>
+
+  <section class="lk-sec" id="lkNewsSec">
+    <h2 class="lk-head"><span class="en-only">Newsletter</span><span class="ar-only ar" dir="rtl">النشرة البريدية</span></h2>
+    <div class="lk-news">
+      <p><span class="en-only">News from Wonder Cabinet, now and then.</span><span class="ar-only ar" dir="rtl">أخبار مجلس العجب، بين حين وآخر.</span></p>
+      <form id="lkNews" novalidate>
+        <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+        <input type="email" name="email" autocomplete="email" inputmode="email" required aria-label="Email" placeholder="email@example.com" dir="ltr">
+        <button type="submit"><span class="en-only">Subscribe</span><span class="ar-only ar">اشترك</span></button>
+        <p class="msg" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+  </section>
+
+  <p class="lk-foot" id="lkFoot"><span class="en-only">Karkafeh Street, Bethlehem · Every day 9:00 – 23:00</span><span class="ar-only ar" dir="rtl">شارع كركفة، بيت لحم · كل يوم ٩:٠٠ – ٢٣:٠٠</span></p>
+</main>
+
+<script>
+(function () {
+  var PROJECT_ID = "xdtj605l", DATASET = "production", API = "v2024-01-01";
+  var HOME_TZ = "Asia/Hebron";
+  var MAX_EVENTS = 10;            // how many upcoming events to list
+  var NTS_URL = "https://www.nts.live/shows/the-wonder-cabinet";
+
+  var TYPE_AR = { Film:"عرض فيلم", Screening:"عرض فيلم", Performance:"أداء", Concert:"حفلة", Workshop:"ورشة", Class:"صف", Radio:"راديو", Reading:"قراءة", Opening:"افتتاح", Dinner:"عشاء", "Open Studio":"استوديو مفتوح", Exhibition:"معرض", Market:"سوق", Bar:"بار", Talk:"حديث" };
+
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function safeUrl(u) {
+    u = String(u || "").trim();
+    if (/^(https?:|mailto:)/i.test(u) || /^\/(?!\/)/.test(u)) return u;
+    return "";
+  }
+  function isExternal(u) { return /^https?:/i.test(u) && !/^https?:\/\/(www\.)?wondercabinet\.space(\/|$)/i.test(u); }
+  function linkAttrs(u) { return 'href="' + esc(u) + '"' + (isExternal(u) ? ' target="_blank" rel="noopener"' : ""); }
+  function both(en, ar) {
+    return '<span class="en-only">' + esc(en) + '</span>' + (ar ? '<span class="ar-only ar" dir="rtl">' + esc(ar) + '</span>' : '<span class="ar-only ar" dir="rtl">' + esc(en) + '</span>');
+  }
+  function btn(url, en, ar, hi) {
+    return '<a class="lk-btn' + (hi ? ' is-hi' : '') + '" ' + linkAttrs(url) + '><span>' + both(en, ar) + '</span><span class="arw" aria-hidden="true"><span class="en-only">→</span><span class="ar-only ar" dir="rtl">←</span></span></a>';
+  }
+
+  // Today's date (YYYY-MM-DD) in Bethlehem, for the pinned buttons' show from / until.
+  function ymd(d, tz) {
+    var p = {}; new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(d).forEach(function (x) { p[x.type] = x.value; });
+    return p.year + "-" + p.month + "-" + p.day;
+  }
+  var NOW = new Date(), TODAY = ymd(NOW, HOME_TZ);
+
+  function when(doc, lang) {
+    var tz = (doc.timezone || "").trim() || HOME_TZ;
+    var s = new Date(doc.startDateTime);
+    var hm = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(s);
+    var hasTime = hm !== "00:00";
+    var dayOpts = { timeZone: tz, weekday: "short", day: "numeric", month: "short" };
+    if (lang === "ar") {
+      var d = new Intl.DateTimeFormat("ar-PS", { timeZone: tz, weekday: "long", day: "numeric", month: "long" }).format(s);
+      return hasTime ? d + " · " + new Intl.DateTimeFormat("ar-PS", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(s) : d;
+    }
+    var d2 = new Intl.DateTimeFormat("en-GB", dayOpts).format(s).replace(",", "");
+    return hasTime ? d2 + " · " + new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(s).replace(":00", "") : d2;
+  }
+
+  // An event is still "coming up" until it ends. With no end time, until
+  // the end of its start day (in its own time zone).
+  function stillOn(doc) {
+    if (!doc.startDateTime) return false;
+    if (doc.endDateTime) return new Date(doc.endDateTime) >= NOW;
+    var tz = (doc.timezone || "").trim() || HOME_TZ;
+    return ymd(new Date(doc.startDateTime), tz) >= ymd(NOW, tz);
+  }
+
+  function action(doc) {
+    var reg = safeUrl(doc.registerUrl), tix = safeUrl(doc.ticketsUrl);
+    var isTable = /^(dinner|lunch|brunch|restaurant|supper)/i.test(doc.eventType || "") || /\/reserve(\/|\?|$)/i.test(reg);
+    if (reg) return isTable ? { url: reg, en: "Book a table", ar: "احجز طاولة" } : { url: reg, en: "Register", ar: "التسجيل" };
+    if (doc.admissionType === "ticketed" && tix) return { url: tix, en: "Tickets", ar: "تذاكر" };
+    return null;
+  }
+
+  function renderEvents(events) {
+    var box = document.getElementById("lkEvents");
+    var seen = {}, list = [];
+    (events || []).forEach(function (doc) {
+      if (list.length >= MAX_EVENTS || !stillOn(doc)) return;
+      var t = (doc.title && doc.title.en) || "";
+      // A recurring series (weekly yoga etc.) shows once, at its next date.
+      var key = doc.recurring ? "r:" + (doc.recurringBaseTitle || t) : "e:" + doc._id;
+      if (seen[key]) return; seen[key] = 1;
+      list.push(doc);
+    });
+    if (!list.length) {
+      box.innerHTML = '<p class="lk-empty">' + both("New dates are coming soon. See the full programme on our website.", "مواعيد جديدة قريباً. البرنامج الكامل على موقعنا.") + '</p>';
+      return;
+    }
+    box.innerHTML = list.map(function (doc) {
+      var id = (doc.slug && doc.slug.current) || doc._id;
+      var page = "/events/" + encodeURIComponent(id);
+      var t = doc.title || {}, a = action(doc);
+      var typeEn = doc.recurring && doc.recurringLabel && doc.recurringLabel.en ? doc.recurringLabel.en : (doc.eventType || "");
+      var typeAr = doc.recurring && doc.recurringLabel && doc.recurringLabel.ar ? doc.recurringLabel.ar : (TYPE_AR[doc.eventType] || doc.eventType || "");
+      return '<div class="lk-ev">' +
+        '<a class="lk-ev-main" href="' + esc(page) + '">' +
+          '<span class="lk-ev-when">' + '<span class="en-only">' + esc(when(doc, "en")) + '</span><span class="ar-only ar" dir="rtl">' + esc(when(doc, "ar")) + '</span></span>' +
+          '<span class="lk-ev-title">' + both(t.en || t.ar || "", t.ar || t.en || "") + '</span>' +
+          (typeEn ? '<span class="lk-ev-type">' + both(typeEn, typeAr) + '</span>' : '') +
+        '</a>' +
+        (a ? '<a class="lk-ev-act" ' + linkAttrs(a.url) + '>' + both(a.en, a.ar) + '</a>' : '') +
+      '</div>';
+    }).join("");
+  }
+
+  function renderPinned(links) {
+    var sec = document.getElementById("lkPinned");
+    var html = (links || []).filter(function (l) {
+      if (!l || !safeUrl(l.url) || !l.label || !(l.label.en || l.label.ar)) return false;
+      if (l.showFrom && TODAY < l.showFrom) return false;
+      if (l.showUntil && TODAY > l.showUntil) return false;
+      return true;
+    }).map(function (l) { return btn(safeUrl(l.url), l.label.en || l.label.ar, l.label.ar || l.label.en, l.highlight); }).join("");
+    if (html) { sec.innerHTML = html; sec.hidden = false; }
+  }
+
+  function renderMore(settings) {
+    var social = {};
+    ((settings && settings.socialLinks) || []).forEach(function (l) { if (l && l.label && safeUrl(l.url)) social[l.label.trim().toLowerCase()] = safeUrl(l.url); });
+    var pinned = {};
+    ((settings && settings.bioLinks) || []).forEach(function (l) { if (l && l.url) pinned[String(l.url).replace(/\/+$/, "")] = 1; });
+    var items = [
+      ["/#programme", "Full programme", "البرنامج الكامل"],
+      [NTS_URL, "Wonder Cabinet on NTS Radio", "مجلس العجب على راديو NTS"],
+      [social["whatsapp"] || "https://chat.whatsapp.com/I8ETsHie2Ye87kURhWnZY1", "WhatsApp community", "مجتمع واتساب"],
+      ["/bar", "Bar menu", "قائمة البار"],
+      ["/projects", "Projects", "المشاريع"],
+      [(settings && safeUrl(settings.mapsUrl)) || "https://goo.gl/maps/9BhxnnrTfYZZVoMU9", "Find us in Bethlehem", "موقعنا في بيت لحم"]
+    ];
+    document.getElementById("lkMore").innerHTML = items
+      .filter(function (it) { return !pinned[it[0].replace(/\/+$/, "")]; })
+      .map(function (it) { return btn(it[0], it[1], it[2]); }).join("");
+    if (settings && settings.hours && settings.hours.en && settings.address && settings.address.en) {
+      var a = settings.address.en.split("\n").slice(0, 2).join(", "), aAr = settings.address.ar ? settings.address.ar.split("\n").slice(0, 2).join("، ") : "";
+      document.getElementById("lkFoot").innerHTML = both(a + " · " + settings.hours.en, aAr && settings.hours.ar ? aAr + " · " + settings.hours.ar : "");
+    }
+  }
+
+  renderMore(null); // standing links show at once, even before Sanity answers
+
+  var q = '{' +
+    '"settings": *[_type == "siteSettings"][0]{ socialLinks, bioLinks, mapsUrl, address, hours },' +
+    '"events": *[_type == "event" && defined(startDateTime) && coalesce(endDateTime, startDateTime) >= $since] | order(startDateTime asc) [0...60] { _id, slug, title, eventType, startDateTime, endDateTime, timezone, recurring, recurringLabel, recurringBaseTitle, registerUrl, admissionType, ticketsUrl }' +
+  '}';
+  var since = new Date(NOW.getTime() - 36 * 3600 * 1000).toISOString(); // a day and a half back, so today's all-day events are kept; stillOn() trims the rest
+  var url = "https://" + PROJECT_ID + ".api.sanity.io/" + API + "/data/query/" + DATASET +
+    "?query=" + encodeURIComponent(q) + "&%24since=" + encodeURIComponent(JSON.stringify(since));
+  fetch(url).then(function (r) { return r.json(); }).then(function (j) {
+    var res = (j && j.result) || {};
+    renderPinned(res.settings && res.settings.bioLinks);
+    renderMore(res.settings);
+    renderEvents(res.events);
+  }).catch(function (err) {
+    console.warn("[WC] links fetch failed", err);
+    document.getElementById("lkEvents").innerHTML = '<p class="lk-empty">' + both("See what's on in the full programme on our website.", "البرنامج الكامل على موقعنا.") + '</p>';
+  });
+
+  // Newsletter: same endpoint and fields as the site footer (assets/footer.js).
+  var form = document.getElementById("lkNews"), msg = form.querySelector(".msg");
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var ar = document.documentElement.getAttribute("data-lang") === "ar";
+    var input = form.email, b = form.querySelector("button");
+    var say = function (en, arT, bad) { msg.textContent = ar ? arT : en; msg.classList.toggle("is-bad", !!bad); };
+    var v = input.value.trim();
+    if (!v || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { say("Please enter a valid email.", "يرجى إدخال بريد إلكتروني صالح.", true); input.focus(); return; }
+    b.disabled = true; say("…", "…");
+    fetch("/api/news", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ p_email: v, p_lang: ar ? "ar" : "en", p_source: "/links", website: form.website.value }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j && j.ok) { say("You're on the list. Thank you!", "تمت إضافتك إلى القائمة. شكراً لك!"); input.value = ""; }
+        else say("Something went wrong. Please try again.", "حدث خطأ. يرجى المحاولة مرة أخرى.", true);
+      })
+      .catch(function () { say("Something went wrong. Please try again.", "حدث خطأ. يرجى المحاولة مرة أخرى.", true); })
+      .then(function () { b.disabled = false; });
+  });
+
+  // Language toggle: same key as the rest of the site, so a choice carries over.
+  function setLang(l) {
+    document.documentElement.setAttribute("data-lang", l);
+    document.documentElement.setAttribute("lang", l);
+    document.querySelectorAll("[data-lang-btn]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.langBtn === l)); });
+  }
+  document.querySelectorAll("[data-lang-btn]").forEach(function (b) {
+    b.addEventListener("click", function () { setLang(b.dataset.langBtn); try { localStorage.setItem("twc-lang", b.dataset.langBtn); } catch (e) {} });
+  });
+  try { var saved = localStorage.getItem("twc-lang"); if (saved === "ar" || saved === "en") setLang(saved); } catch (e) {}
+})();
+</script>
+</body>
+</html>
