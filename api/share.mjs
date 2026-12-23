@@ -48,6 +48,33 @@ const TYPES = {
   },
 };
 
+// Booking pages live at /reserve/<slug>/<MMYYYY>, the month of their first night, so one slug can have several.
+TYPES.reserve = {
+  file: "reserve/index.html",
+  path: "reserve",
+  query: `*[_type=="reservationPage" && slug.current==string::split($id, "/")[0] && !(_id in path("drafts.**"))]{title, headline, intro, nights}`,
+};
+
+function reserveMeta(docs, id) {
+  const period = id.split("/")[1] || "";
+  const dates = (d) => (d.nights || []).map((n) => n.date).filter(Boolean).sort();
+  const doc = (docs || []).find((d) => {
+    const first = dates(d)[0];
+    return first && first.slice(5, 7) + first.slice(0, 4) === period;
+  });
+  if (!doc) return null;
+  const when = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "long" });
+  const nights = dates(doc).map((d) => when.format(new Date(`${d}T00:00:00Z`)));
+  const name = en(doc.title) || "Reservations";
+  return {
+    tab: `${name} · Reserve a table · ${SITE}`,
+    title: `${name} at ${SITE} · ${nights.join(", ")}`,
+    desc: clip(en(doc.headline) || en(doc.intro)) || DEFAULT_DESC,
+    image: null,
+    ogType: "website",
+  };
+}
+
 const templates = {};
 function template(file) {
   if (!templates[file]) templates[file] = readFileSync(join(process.cwd(), file), "utf8");
@@ -207,12 +234,12 @@ export default async function handler(req, res) {
   if (id) {
     try {
       const doc = await lookup(cfg.query, id);
-      if (doc) {
-        const m = describe(type, doc);
+      const m = type === "reserve" ? reserveMeta(doc, id) : doc && describe(type, doc);
+      if (m) {
         html = withMeta(html, {
           ...m,
           image: origin + (m.image || DEFAULT_IMAGE),
-          url: `${origin}/${cfg.path}/${encodeURIComponent(id)}`,
+          url: `${origin}/${cfg.path}/${id.split("/").map(encodeURIComponent).join("/")}`,
         });
       }
     } catch (err) {
