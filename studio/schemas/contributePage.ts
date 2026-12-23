@@ -19,13 +19,13 @@ export const contributePage = defineType({
     defineField({
       name: 'intro',
       title: 'Intro',
-      description: 'One or two lines under the heading.',
+      description: 'Optional. One or two lines under the heading, in larger type.',
       type: 'localeText',
     }),
     defineField({
       name: 'body',
       title: 'Main text',
-      description: 'Why to give and what donations make possible. Separate paragraphs with a blank line.',
+      description: 'The main text above "Ways of contributing". Separate paragraphs with a blank line.',
       type: 'localeText',
     }),
     defineField({
@@ -51,15 +51,9 @@ export const contributePage = defineType({
     }),
     defineField({
       name: 'otherWays',
-      title: 'Other ways to give',
-      description: 'Optional. e.g. bank transfer, gifts in kind, volunteering, partnerships. Separate paragraphs with a blank line.',
+      title: 'Closing text',
+      description: 'Optional. Extra text shown at the end of the page, after the ways of contributing. Separate paragraphs with a blank line.',
       type: 'localeText',
-    }),
-    defineField({
-      name: 'contactEmail',
-      title: 'Contact email for larger gifts and partnerships',
-      type: 'string',
-      initialValue: 'office@wondercabinet.space',
     }),
   ],
 })

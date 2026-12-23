@@ -37,6 +37,12 @@
   .ct-note{ font-size: 13px; line-height: 1.5; opacity: .85; margin: 16px 0 0; }
   .ct-note p{ margin: 0 0 .6em; }
   .ct-h2{ font-size: 22px; font-weight: 700; margin: 48px 0 12px; }
+  .ct-h3{ font-size: 18px; font-weight: 700; margin: 0 0 16px; }
+  .ct-h3 a{ color: var(--ink); }
+  .ct-way{ border-top: 2px solid var(--ink); padding: 20px 0 4px; }
+  .ct-way .ct-h3{ margin: 0 0 6px; }
+  .ct-way-sub{ font-size: 15px; margin: 0 0 12px; }
+  .ct-give{ margin-top: 0 !important; }
   .ct-other-ways p{ font-size: 16px; line-height: 1.55; margin: 0 0 1em; }
   .ct-contact a{ color: var(--ink); }
   html[data-lang="ar"] .ct-wrap{ direction: rtl; text-align: right; }
@@ -64,11 +70,14 @@
 
 <main class="ct-wrap">
   <h1 class="ct-h1" data-f="heading"></h1>
-  <p class="ct-intro" data-f="intro"></p>
+  <p class="ct-intro" data-f="intro" id="ct-intro"></p>
   <div class="ct-body" data-f="body" data-paras></div>
 
+  <h2 class="ct-h2"><span class="en-only">Ways of contributing</span><span class="ar-only ar">طرق المساهمة</span></h2>
+
   <section class="ct-give" aria-labelledby="ct-give-label">
-    <p class="ct-label" id="ct-give-label"><span class="en-only">How often</span><span class="ar-only ar">كم مرة</span></p>
+    <h3 class="ct-h3" id="ct-give-label"><span class="en-only">Send through Every.org</span><span class="ar-only ar">عبر Every.org</span></h3>
+    <p class="ct-label"><span class="en-only">How often</span><span class="ar-only ar">كم مرة</span></p>
     <div class="ct-row" id="ct-freq">
       <button type="button" class="ct-chip" data-freq="ONCE" aria-pressed="true"><span class="en-only">One time</span><span class="ar-only ar">مرة واحدة</span></button>
       <button type="button" class="ct-chip" data-freq="MONTHLY" aria-pressed="false"><span class="en-only">Monthly</span><span class="ar-only ar">شهرياً</span></button>
@@ -81,16 +90,18 @@
     <div class="ct-note" data-f="givingNote" data-paras></div>
   </section>
 
+  <section class="ct-way">
+    <h3 class="ct-h3"><span class="en-only">Through our shop</span><span class="ar-only ar">عبر متجرنا</span></h3>
+  </section>
+
+  <section class="ct-way">
+    <h3 class="ct-h3"><a id="ct-visit" href="https://goo.gl/maps/9BhxnnrTfYZZVoMU9" target="_blank" rel="noopener"><span class="en-only">Visit us here</span><span class="ar-only ar">زورونا هنا</span></a></h3>
+    <p class="ct-way-sub"><span class="en-only">Karkafeh Street, Bethlehem, Palestine</span><span class="ar-only ar">شارع كركفة، بيت لحم، فلسطين</span></p>
+  </section>
+
   <div id="ct-other-wrap" hidden>
-    <h2 class="ct-h2"><span class="en-only">Other ways to give</span><span class="ar-only ar">طرق أخرى للمساهمة</span></h2>
     <div class="ct-other-ways" data-f="otherWays" data-paras></div>
   </div>
-
-  <p class="ct-contact">
-    <span class="en-only">For larger gifts, partnerships or questions, write to us at</span>
-    <span class="ar-only ar">للتبرعات الكبيرة أو الشراكات أو أي سؤال، راسلونا على</span>
-    <a id="ct-email" href="mailto:office@wondercabinet.space" dir="ltr">office@wondercabinet.space</a>
-  </p>
 </main>
 
 <footer class="foot" id="visit"></footer>
@@ -100,17 +111,15 @@
   // Fallback text, shown for any field left empty in Sanity (Studio → Contribute page).
   var FALLBACK = {
     heading: { en: 'Contribute', ar: 'ساهموا' },
-    intro: {
-      en: 'Wonder Cabinet is a space for artistic production, social and cultural development in Bethlehem, Palestine.',
-      ar: 'مجلس العجب مساحة للإنتاج الفني والتنمية الاجتماعية والثقافية في بيت لحم، فلسطين.'
-    },
+    intro: { en: '', ar: '' },
+    // User's own text (23 Dec 2026). Arabic not written yet, so Arabic view shows the English.
     body: {
-      en: 'Your contribution supports artists, residencies and the public program at Wonder Cabinet.',
-      ar: 'مساهمتكم تدعم الفنانين والإقامات الفنية والبرنامج العام في مجلس العجب.'
+      en: 'The Wonder Cabinet is committed to growing a network of collaborative relationships with individuals, private and public entities - local and international - to contribute to the design, sustainability, and implementation of its projects and programs.\n\nIndividuals, companies, independent initiatives, and institutions who believe in creativity, research, collective learning and knowledge exchange as tools for resilience and cultural development, have the opportunity to take part in Wonder Cabinet’s life by contributing through financial, in-kind, programmatic and/or technical support.\n\nIn relation to the extent of the collaboration, the best return of visibility and dedicated services and opportunities will be designed together with the partners.\n\nBy supporting Wonder Cabinet, you will contribute to the development of the artistic and cultural sector in Palestine; to the empowerment of young artists, practitioners and creatives; and to the engagement and wellbeing of the local community.\n\nPlease see below the many ways in which you can contribute to the project, we welcome proposals at all times.',
+      ar: ''
     },
     givingNote: {
-      en: 'Donations are made through Every.org, by card, PayPal, Apple Pay, Google Pay, bank transfer and more. Every.org is a US public charity, so donations from the US can be tax-deductible.',
-      ar: 'تتم التبرعات عبر منصة Every.org، بالبطاقة أو PayPal أو Apple Pay أو Google Pay أو التحويل البنكي وغيرها. Every.org جمعية خيرية عامة أمريكية، لذا قد تكون التبرعات من الولايات المتحدة معفاة من الضرائب.'
+      en: 'Every.org takes card, PayPal, Apple Pay, Google Pay, bank transfer and more.',
+      ar: 'تقبل منصة Every.org البطاقة وPayPal وApple Pay وGoogle Pay والتحويل البنكي وغيرها.'
     },
     otherWays: { en: '', ar: '' },
   };
@@ -140,10 +149,9 @@
         el.innerHTML = '<span class="en-only">' + esc(v.en) + '</span><span class="ar-only ar" dir="rtl">' + esc(v.ar) + '</span>';
       }
     });
+    var it = pick('intro'); document.getElementById('ct-intro').hidden = !(it.en || it.ar);
     var ow = pick('otherWays');
     document.getElementById('ct-other-wrap').hidden = !(ow.en || ow.ar);
-    var email = (state.doc && state.doc.contactEmail) || 'office@wondercabinet.space';
-    var a = document.getElementById('ct-email'); a.href = 'mailto:' + email; a.textContent = email;
     if (state.doc && state.doc.everyOrgSlug && /^[a-z0-9-]+$/i.test(state.doc.everyOrgSlug)) SLUG = state.doc.everyOrgSlug;
   }
 
@@ -200,11 +208,11 @@
   if (/[?&]thanks=1/.test(location.search)) {
     var t = document.createElement('p'); t.className = 'ct-intro';
     t.innerHTML = '<strong><span class="en-only">Thank you for your contribution.</span><span class="ar-only ar" dir="rtl">شكراً لمساهمتكم.</span></strong>';
-    document.querySelector('.ct-wrap').insertBefore(t, document.querySelector('.ct-intro'));
+    document.querySelector('.ct-wrap').insertBefore(t, document.querySelector('.ct-body'));
   }
 
   var BASE = 'https://xdtj605l.api.sanity.io/v2024-01-01/data/query/production?query=';
-  fetch(BASE + encodeURIComponent('*[_id == "contributePage"][0]{heading, intro, body, everyOrgSlug, amounts, givingNote, otherWays, contactEmail}'))
+  fetch(BASE + encodeURIComponent('*[_id == "contributePage"][0]{heading, intro, body, everyOrgSlug, amounts, givingNote, otherWays}'))
     .then(function(r){ return r.json(); })
     .then(function(j){ if (j && j.result) { state.doc = j.result; renderAll(); } })
     .catch(function(e){ console.warn('[WC] contribute page fetch failed', e); });
