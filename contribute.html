@@ -50,9 +50,9 @@
   .ct-h2{ font-size: 22px; font-weight: 700; margin: 48px 0 12px; }
   .ct-h3{ font-size: 18px; font-weight: 700; margin: 0 0 16px; }
   .ct-h3 a{ color: var(--ink); }
-  .ct-way{ border-top: 2px solid var(--ink); padding: 20px 0 4px; }
-  .ct-way .ct-h3{ margin: 0 0 6px; }
-  .ct-way-sub{ font-size: 15px; margin: 0 0 12px; }
+  .ct-ways{ display: flex; flex-direction: column; gap: 12px; }
+  .ct-ways .ep-register{ color: var(--ink); }
+  .ct-way-sub{ font-size: 15px; margin: 0; }
   .ct-give{ margin-top: 0 !important; }
   .ct-other-ways p{ font-size: 16px; line-height: 1.55; margin: 0 0 1em; }
   .ct-contact a{ color: var(--ink); }
@@ -105,14 +105,12 @@
     <div class="ct-note" data-f="givingNote" data-paras></div>
   </section>
 
-  <section class="ct-way">
-    <h3 class="ct-h3"><a href="/shop"><span class="en-only">Through our shop</span><span class="ar-only ar">عبر متجرنا</span></a></h3>
-  </section>
-
-  <section class="ct-way">
-    <h3 class="ct-h3"><a id="ct-visit" href="https://goo.gl/maps/9BhxnnrTfYZZVoMU9" target="_blank" rel="noopener"><span class="en-only">Visit us here</span><span class="ar-only ar">زورونا هنا</span></a></h3>
+  <h2 class="ct-h2"><span class="en-only">Other ways of contributing</span><span class="ar-only ar">طرق أخرى للمساهمة</span></h2>
+  <div class="ct-ways">
+    <a class="ep-register" href="/shop"><span class="en-only">Through our shop →</span><span class="ar-only ar" dir="rtl">← عبر متجرنا</span></a>
+    <a class="ep-register" id="ct-visit" href="https://goo.gl/maps/9BhxnnrTfYZZVoMU9" target="_blank" rel="noopener"><span class="en-only">Visit us here →</span><span class="ar-only ar" dir="rtl">← زورونا هنا</span></a>
     <p class="ct-way-sub"><span class="en-only">Karkafeh Street, Bethlehem, Palestine</span><span class="ar-only ar">شارع كركفة، بيت لحم، فلسطين</span></p>
-  </section>
+  </div>
 
   <div id="ct-other-wrap" hidden>
     <div class="ct-other-ways" data-f="otherWays" data-paras></div>
