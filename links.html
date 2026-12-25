@@ -115,8 +115,14 @@
   .lk-soon{ align-self: flex-start; display: inline-block; margin: 0 0 6px; padding: 3px 8px; background: var(--highlight); color: var(--ink);
     border: 2px solid var(--ink); font-size: 11px; font-weight: 700; text-transform: uppercase; line-height: 1.2; }
   html[data-lang="ar"] .lk-soon{ font-size: 14px; text-transform: none; }
-  .lk-ev.is-soon, .lk-feat.is-soon{ box-shadow: 6px 6px 0 var(--highlight); }
-  html[data-lang="ar"] .lk-ev.is-soon, html[data-lang="ar"] .lk-feat.is-soon{ box-shadow: -6px 6px 0 var(--highlight); }
+  /* Events in the next few days stand out: yellow panel, bigger picture and title. */
+  .lk-ev.is-soon, .lk-feat.is-soon{ box-shadow: 6px 6px 0 var(--ink); }
+  html[data-lang="ar"] .lk-ev.is-soon, html[data-lang="ar"] .lk-feat.is-soon{ box-shadow: -6px 6px 0 var(--ink); }
+  .lk-ev.is-soon{ background: var(--highlight); margin-bottom: 14px; }
+  .lk-ev.is-soon .lk-ev-pic{ width: 120px; min-height: 120px; }
+  .lk-ev.is-soon .lk-ev-title{ font-size: 19px; }
+  html[data-lang="ar"] .lk-ev.is-soon .lk-ev-title{ font-size: 22px; }
+  .lk-ev.is-soon .lk-soon{ background: var(--ink); color: var(--highlight); }
 
   html[data-lang="ar"] .lk{ direction: rtl; }
 </style>
@@ -172,6 +178,7 @@
   var HOME_TZ = "Asia/Hebron";
   var MAX_EVENTS = 20;            // most events to list
   var DAYS_AHEAD = 31;            // default: events starting within the next month (Studio: Links page)
+  var HIGHLIGHT_DAYS = 5;         // default: events within this many days stand out (Studio: Links page)
 
   // Everything below the events is edited in the Studio under "Links page
   // (Instagram)". This copy is only used until that document is published,
@@ -270,19 +277,25 @@
     return ymd(new Date(doc.startDateTime), tz) >= ymd(NOW, tz);
   }
 
-  // "today" or "tomorrow" in the event's own time zone (an event that began
-  // earlier and is still on counts as today), otherwise "".
+  // How soon an event starts, in its own time zone: "today" (an event that
+  // began earlier and is still on counts as today), "tomorrow", or "soon"
+  // (within HIGHLIGHT_DAYS), with the number of days. Otherwise null.
+  function dayNum(s) { var p = s.split("-"); return Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000; }
   function soon(doc) {
     var tz = (doc.timezone || "").trim() || HOME_TZ;
-    var start = ymd(new Date(doc.startDateTime), tz), today = ymd(NOW, tz);
-    var tomorrow = ymd(new Date(NOW.getTime() + 86400000), tz);
-    if (start <= today) return "today";
-    if (start === tomorrow) return "tomorrow";
-    return "";
+    var diff = dayNum(ymd(new Date(doc.startDateTime), tz)) - dayNum(ymd(NOW, tz));
+    if (diff <= 0) return { kind: "today", days: 0 };
+    if (diff === 1) return { kind: "tomorrow", days: 1 };
+    if (diff <= HIGHLIGHT_DAYS) return { kind: "soon", days: diff };
+    return null;
   }
+  function arDigits(n) { return String(n).replace(/\d/g, function (d) { return "٠١٢٣٤٥٦٧٨٩"[d]; }); }
   function soonTag(s) {
     if (!s) return "";
-    return '<span class="lk-soon">' + (s === "today" ? both("Today", "اليوم") : both("Happening tomorrow", "غداً")) + '</span>';
+    var t = s.kind === "today" ? both("Today", "اليوم")
+      : s.kind === "tomorrow" ? both("Happening tomorrow", "غداً")
+      : both("In " + s.days + " days", s.days === 2 ? "بعد يومين" : "بعد " + arDigits(s.days) + " أيام");
+    return '<span class="lk-soon">' + t + '</span>';
   }
 
   function action(doc) {
@@ -331,6 +344,7 @@
     var sec = document.getElementById("lkEventsSec"), box = document.getElementById("lkEvents");
     if (page && page.showEvents === false) { sec.hidden = true; return; }
     var days = (page && page.daysAhead) || DAYS_AHEAD;
+    if (page && typeof page.highlightDays === "number") HIGHLIGHT_DAYS = page.highlightDays;
     var horizon = new Date(NOW.getTime() + days * 86400000);
     var seen = {}, feat = [], list = [];
     (events || []).forEach(function (doc) {
@@ -445,7 +459,7 @@
   var REF = '"ref": page->{ _type, title, name, heading, "slug": slug.current, cover, coverImage, photo }';
   var q = '{' +
     '"settings": *[_type == "siteSettings"][0]{ socialLinks, mapsUrl },' +
-    '"page": *[_type == "linksPage" && _id == "linksPage"][0]{ bio, showEvents, daysAhead, pinned[]{ ..., ' + REF + ' }, sections[]{ title, note, folded, off, links[]{ ..., ' + REF + ' } } },' +
+    '"page": *[_type == "linksPage" && _id == "linksPage"][0]{ bio, showEvents, daysAhead, highlightDays, pinned[]{ ..., ' + REF + ' }, sections[]{ title, note, folded, off, links[]{ ..., ' + REF + ' } } },' +
     '"projects": *[_type == "project" && showOnLinksPage == true] | order(year desc){ _type, title, "slug": slug.current, coverImage },' +
     '"artists": *[_type == "artist" && showOnLinksPage == true] | order(name.en asc){ _type, name, "slug": slug.current, photo },' +
     '"events": *[_type == "event" && defined(startDateTime) && coalesce(endDateTime, startDateTime) >= $since] | order(startDateTime asc) [0...80] { _id, slug, title, eventType, startDateTime, endDateTime, timezone, recurring, recurringLabel, recurringBaseTitle, registerUrl, admissionType, ticketsUrl, cover, hideFromLinksPage, featureOnLinksPage }' +
