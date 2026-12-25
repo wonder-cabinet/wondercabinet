@@ -346,26 +346,28 @@
     var days = (page && page.daysAhead) || DAYS_AHEAD;
     if (page && typeof page.highlightDays === "number") HIGHLIGHT_DAYS = page.highlightDays;
     var horizon = new Date(NOW.getTime() + days * 86400000);
-    var seen = {}, feat = [], list = [];
+    var seen = {}, list = [], plain = 0;
     (events || []).forEach(function (doc) {
       if (doc.hideFromLinksPage || !stillOn(doc)) return;
       var t = (doc.title && doc.title.en) || "";
       // A recurring series (weekly yoga etc.) shows once, at its next date.
       var key = doc.recurring ? "r:" + (doc.recurringBaseTitle || t) : "e:" + doc._id;
       if (seen[key]) return;
-      if (doc.featureOnLinksPage) { seen[key] = 1; feat.push(doc); return; } // featured: shown even beyond the window
-      if (list.length >= MAX_EVENTS || new Date(doc.startDateTime) > horizon) return;
+      // Featured events keep their place in date order, and show even beyond the window.
+      if (!doc.featureOnLinksPage && (plain >= MAX_EVENTS || new Date(doc.startDateTime) > horizon)) return;
+      if (!doc.featureOnLinksPage) plain++;
       seen[key] = 1; list.push(doc);
     });
-    if (!feat.length && !list.length) {
+    if (!list.length) {
       box.innerHTML = '<p class="lk-empty">' + both("Nothing in the next month yet. New dates are coming soon.", "لا مواعيد في الشهر القادم بعد. مواعيد جديدة قريباً.") + '</p>';
       return;
     }
-    box.innerHTML = feat.map(function (doc) {
+    box.innerHTML = list.map(function (doc) {
       var b = eventBits(doc);
-      return featureCard({ url: b.page, pic: img(doc.cover, 1000, 750), whenHtml: b.whenHtml, title: b.title, type: b.type, act: b.act, soon: b.soon });
-    }).join("") + list.map(function (doc) {
-      var b = eventBits(doc), pic = img(doc.cover, 200, 200);
+      if (doc.featureOnLinksPage) {
+        return featureCard({ url: b.page, pic: img(doc.cover, 1000, 750), whenHtml: b.whenHtml, title: b.title, type: b.type, act: b.act, soon: b.soon });
+      }
+      var pic = img(doc.cover, 200, 200);
       return '<div class="lk-ev' + (b.soon ? ' is-soon' : '') + '">' +
         '<a class="lk-ev-main" href="' + esc(b.page) + '">' +
           '<span class="lk-ev-pic"' + (pic ? ' style="background-image:url(&quot;' + esc(pic) + '&quot;)"' : '') + '></span>' +
