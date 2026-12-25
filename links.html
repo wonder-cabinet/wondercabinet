@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en" data-lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>Wonder Cabinet – مجلس العجب · Links</title>
+<meta name="description" content="A multidisciplinary production and cultural space in Bethlehem, Palestine. What's on, tickets, radio and more.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Wonder Cabinet">
+<meta property="og:title" content="Wonder Cabinet – مجلس العجب">
+<meta property="og:description" content="A multidisciplinary production and cultural space in Bethlehem, Palestine. What's on, tickets, radio and more.">
+<meta property="og:url" content="https://www.wondercabinet.space/links">
+<meta property="og:image" content="https://www.wondercabinet.space/assets/share/default.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://www.wondercabinet.space/links">
+<link rel="stylesheet" href="/assets/app.css?v=127" />
+<link rel="stylesheet" href="/assets/hover.css?v=4" />
+<style>
+  /* Link-in-bio page for Instagram (replaces linktr.ee/wonder.cabinet).
+     Fills itself: pinned buttons from Site Settings > "Link in bio: pinned
+     buttons", then every upcoming event from Sanity, nearest first, with its
+     own Tickets / Register / Book a table link, then the standing sections
+     below (LINK_SECTIONS in the script). Nothing here needs editing per event. */
+  .lk{ max-width: 620px; margin: 0 auto; padding: 0 var(--pad) 48px; }
+
+  .lk-hero{ padding: 28px 0 8px; text-align: center; }
+  .lk-hero .logo{ width: 84px; height: 84px; margin: 0 auto 14px; }
+  .lk-title{ font-family: var(--ff-sans); margin: 0; font-size: clamp(30px, 8vw, 44px); line-height: .98; font-weight: 700; text-transform: uppercase; color: var(--ink); }
+  .lk-title .ar{ display: block; font-family: var(--ff-ar); text-transform: none; font-size: .9em; line-height: 1.3; }
+  html[data-lang="en"] .lk-title .ar{ display: block !important; } /* the name shows in both languages */
+  .lk-bio{ margin: 12px auto 0; max-width: 30em; font-size: 15px; line-height: 1.4; color: var(--ink); }
+  html[data-lang="ar"] .lk-bio{ font-size: 19px; }
+
+  /* Social row: boxed cells like the site's top bar */
+  .lk-social{ display: flex; margin: 20px 0 0; border: 2px solid var(--ink); }
+  .lk-social a{ font-family: var(--ff-sans); flex: 1; display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 6px;
+    font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--ink); text-decoration: none; }
+  .lk-social a + a{ border-left: 2px solid var(--ink); }
+  html[data-lang="ar"] .lk-social{ direction: ltr; }
+  .lk-social a:hover{ background: var(--ink); color: var(--bg); }
+
+  .lk-sec{ margin: 34px 0 0; }
+  .lk-head{ font-size: 12px; font-weight: 700; text-transform: uppercase; display: flex; gap: 14px; align-items: center; margin: 0 0 12px; color: var(--ink); }
+  html[data-lang="ar"] .lk-head{ font-size: 17px; }
+  .lk-head::after{ content: ""; flex: 1; height: 2px; background: var(--ink); }
+  .lk-note{ margin: -4px 0 12px; font-size: 14px; color: var(--ink); }
+  html[data-lang="ar"] .lk-note{ font-size: 17px; }
+
+  .lk-btn{
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    min-height: 54px; box-sizing: border-box; padding: 12px 16px; margin: 0 0 10px;
+    border: 2px solid var(--ink); color: var(--ink); background: var(--bg);
+    text-decoration: none; font-weight: 700; font-size: 14px; line-height: 1.25; text-transform: uppercase;
+    transition: background .15s, color .15s;
+  }
+  .lk-btn:hover, .lk-btn:focus-visible{ background: var(--ink); color: var(--bg); outline: none; }
+  .lk-btn.is-hi{ background: var(--ink); color: var(--bg); }
+  .lk-btn.is-hi:hover{ background: var(--highlight); color: var(--ink); }
+  .lk-btn .arw{ flex-shrink: 0; }
+  html[data-lang="ar"] .lk-btn{ font-size: 18px; text-transform: none; }
+
+  /* Event rows: picture, date, title. The row opens the event page; the
+     action on the end (Tickets / Register / Book a table) goes straight there. */
+  .lk-ev{ display: flex; border: 2px solid var(--ink); margin: 0 0 10px; background: var(--bg); }
+  .lk-ev-main{ flex: 1; min-width: 0; display: flex; gap: 12px; align-items: stretch; color: var(--ink); text-decoration: none; }
+  .lk-ev-main:hover{ background: var(--ink); color: var(--bg); }
+  .lk-ev-pic{ flex-shrink: 0; width: 84px; min-height: 84px; background: var(--ink) center / cover no-repeat; border-right: 2px solid var(--ink); }
+  html[data-lang="ar"] .lk-ev-pic{ border-right: none; border-left: 2px solid var(--ink); }
+  .lk-ev-txt{ min-width: 0; padding: 10px 12px 10px 0; display: flex; flex-direction: column; justify-content: center; }
+  html[data-lang="ar"] .lk-ev-txt{ padding: 10px 0 10px 12px; }
+  .lk-ev-when{ font-size: 11px; font-weight: 700; text-transform: uppercase; }
+  html[data-lang="ar"] .lk-ev-when{ font-size: 14px; text-transform: none; }
+  .lk-ev-title{ display: block; font-size: 16px; font-weight: 700; line-height: 1.2; margin-top: 4px; text-transform: uppercase; overflow-wrap: anywhere; }
+  html[data-lang="ar"] .lk-ev-title{ font-size: 19px; text-transform: none; }
+  .lk-ev-type{ display: block; font-size: 12px; margin-top: 4px; }
+  html[data-lang="ar"] .lk-ev-type{ font-size: 15px; }
+  .lk-ev-act{
+    flex-shrink: 0; display: flex; align-items: center; padding: 0 12px;
+    border-left: 2px solid var(--ink); color: var(--bg); background: var(--ink);
+    font-weight: 700; font-size: 12px; text-decoration: none; text-transform: uppercase; white-space: nowrap;
+  }
+  html[data-lang="ar"] .lk-ev-act{ border-left: none; border-right: 2px solid var(--ink); font-size: 16px; text-transform: none; }
+  .lk-ev-act:hover{ background: var(--highlight); color: var(--ink); }
+  .lk-empty{ font-size: 14px; margin: 0 0 10px; color: var(--ink); }
+  .lk-loading{ height: 88px; border: 2px dashed var(--ink); opacity: .3; margin: 0 0 10px; }
+
+  /* Press: folded by default so the page stays short */
+  .lk-more{ border: 2px solid var(--ink); margin: 0 0 10px; }
+  .lk-more > summary{ list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+    min-height: 50px; padding: 0 16px; font-weight: 700; font-size: 14px; text-transform: uppercase; color: var(--ink); }
+  .lk-more > summary::-webkit-details-marker{ display: none; }
+  .lk-more > summary::after{ content: "+"; font-size: 20px; }
+  .lk-more[open] > summary::after{ content: "–"; }
+  .lk-more[open] > summary{ border-bottom: 2px solid var(--ink); }
+  .lk-more .lk-list{ padding: 10px 10px 0; }
+  html[data-lang="ar"] .lk-more > summary{ font-size: 18px; text-transform: none; }
+
+  html[data-lang="ar"] .lk{ direction: rtl; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="tpb-logo" href="/">
+      <span class="logo" role="img" aria-label="Wonder Cabinet"></span>
+    </a>
+    <nav class="tpb-nav">
+      <a href="/#programme"><span class="en-only">Programme</span><span class="ar-only ar">البرنامج</span></a>
+      <a href="/projects"><span class="en-only">Projects</span><span class="ar-only ar">مشاريع</span></a>
+      <a href="/bar"><span class="en-only">Bar</span><span class="ar-only ar">بار</span></a>
+      <div class="lang-toggle" role="group" aria-label="Language">
+        <button data-lang-btn="en" aria-pressed="true">EN</button>
+        <button data-lang-btn="ar" aria-pressed="false">AR</button>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<main class="lk">
+  <section class="lk-hero">
+    <span class="logo" role="img" aria-label="Wonder Cabinet"></span>
+    <h1 class="lk-title">The Wonder Cabinet<span class="ar" dir="rtl">مجلس العجب</span></h1>
+    <p class="lk-bio"><span class="en-only">A multidisciplinary production and cultural space in Bethlehem, Palestine.</span><span class="ar-only ar" dir="rtl">فضاء متعدد التخصصات للإنتاج والثقافة في بيت لحم، فلسطين.</span></p>
+    <nav class="lk-social" id="lkSocial" aria-label="Social">
+      <a href="https://instagram.com/wonder.cabinet" target="_blank" rel="noopener">Instagram</a>
+      <a href="https://soundcloud.com/wonder-cabinet" target="_blank" rel="noopener">SoundCloud</a>
+      <a href="mailto:office@wondercabinet.space">Email</a>
+      <a href="https://www.facebook.com/wondercabinetbethlehem" target="_blank" rel="noopener">Facebook</a>
+    </nav>
+  </section>
+
+  <section class="lk-sec" id="lkPinned" hidden></section>
+
+  <section class="lk-sec">
+    <h2 class="lk-head"><span class="en-only">Coming up</span><span class="ar-only ar" dir="rtl">قريباً</span></h2>
+    <div id="lkEvents"><div class="lk-loading"></div><div class="lk-loading"></div><div class="lk-loading"></div></div>
+  </section>
+
+  <div id="lkSections"></div>
+</main>
+
+<footer class="foot" id="visit"></footer>
+<script src="/assets/footer.js?v=11"></script>
+
+<script>
+(function () {
+  var PROJECT_ID = "xdtj605l", DATASET = "production", API = "v2024-01-01";
+  var HOME_TZ = "Asia/Hebron";
+  var MAX_EVENTS = 12;            // how many upcoming events to list
+
+  // Standing links, taken from linktr.ee/wonder.cabinet (Dec 2026).
+  // [link, English, Arabic]. A section with fold:true starts closed.
+  var LINK_SECTIONS = [
+    { en: "Visit", ar: "زورونا", note: ["Every day · 9:00 – 23:00 · Karkafeh Street, Bethlehem", "كل يوم · ٩:٠٠ – ٢٣:٠٠ · شارع كركفة، بيت لحم"], links: [
+      ["/#programme", "Full programme", "البرنامج الكامل"],
+      ["MAPS", "Location", "الموقع"],
+      ["WHATSAPP", "Community (WhatsApp)", "مجتمعنا على واتساب"],
+      ["https://docs.google.com/forms/d/e/1FAIpQLSeydzmiB7NWiCZM4NM6YuBnl3Kvegc_Q6mI4_I-7dMDS9_bPg/viewform", "Co-working space: iPad booking", "مساحة العمل المشتركة: حجز iPad"],
+      ["https://forms.gle/tUZ9X71wi7KRLYHD6", "Feedback form", "نموذج الملاحظات"]
+    ]},
+    { en: "Contribute", ar: "ساهموا", links: [
+      ["https://www.every.org/the-wonder-cabinet", "Contribute to Wonder Cabinet", "ساهموا في مجلس العجب"],
+      ["https://apnature.org/en/gaza", "Gaza: The Arab Group for the Protection of Nature", "غزة: المجموعة العربية لحماية الطبيعة"]
+    ]},
+    { en: "Listen", ar: "استمعوا", links: [
+      ["https://www.nts.live/shows/the-wonder-cabinet", "Our show on NTS Radio", "برنامجنا على راديو NTS"],
+      ["https://www.radioalhara.net", "Radio Alhara", "راديو الحارة"],
+      ["https://soundcloud.com/wonder-cabinet", "SoundCloud", "ساوند كلاود"]
+    ]},
+    { en: "Join", ar: "انضموا", links: [
+      ["https://docs.google.com/forms/d/e/1FAIpQLSdI4voxEI3ZwoLZk2FlOpyv-vsQOxi-HBVD4HWeafYU6SdduQ/viewform", "Yoga classes with Eilda Zaghmout", "حصص يوغا مع ايلدا زغموط"],
+      ["https://forms.gle/BgmnBB5A6MT5m52w9", "Wonder Cabinet darkroom", "الغرفة المظلمة في مجلس العجب"]
+    ]},
+    { en: "Projects", ar: "مشاريع", links: [
+      ["http://soundsofplaces.wondercabinet.space", "Sounds of Places", "أصوات الأماكن"],
+      ["https://constellation.bandcamp.com/album/bethlehem", "BETHLEHEM, the album (Constellation Records)", "ألبوم بيت لحم (Constellation Records)"],
+      ["https://youtu.be/fnilwE3HIvg", "Faster than light, always", "Faster than light, always"]
+    ]},
+    { en: "Press", ar: "في الصحافة", fold: true, links: [
+      ["https://the.akdn/en/how-we-work/our-agencies/aga-khan-trust-culture/akaa/wonder-cabinet", "Aga Khan Award for Architecture 2025, shortlist", "جائزة الآغا خان للعمارة ٢٠٢٥، القائمة القصيرة"],
+      ["https://www.admiddleeast.com/story/ad100-2024-designers-shaping-the-future", "AD100 2024: Meet Our Future Visionaries", "AD100 2024: Meet Our Future Visionaries"],
+      ["https://www.wallpaper.com/architecture/the-wonder-cabinet-aau-anastas-bethlehem", "Wallpaper*: The Wonder Cabinet fosters creativity in Bethlehem", "Wallpaper*: The Wonder Cabinet fosters creativity in Bethlehem"],
+      ["https://www.dezeen.com/2023/09/11/aau-anastas-designs-wonder-cabinet-bethlehem-hub-makers-creatives-architecture/", "Dezeen: AAU Anastas designs The Wonder Cabinet", "Dezeen: AAU Anastas designs The Wonder Cabinet"],
+      ["https://news.artnet.com/art-world/wonder-cabinet-bethlehem-2349940", "Artnet News: A new experimental art center in Bethlehem", "Artnet News: A new experimental art center in Bethlehem"],
+      ["https://www.gqmiddleeast.com/culture/wonder-cabinet-cultural-palestine", "GQ Middle East: A new cultural space in Palestine", "GQ Middle East: A new cultural space in Palestine"],
+      ["https://www.admiddleeast.com/story/in-palestine-west-bank-wonder-cabinet-new-cultural-space", "AD Middle East: Fostering creative collaborations", "AD Middle East: Fostering creative collaborations"],
+      ["https://www.arabnews.com/node/2352676/lifestyle", "Arab News: Elias and Yousef Anastas open a cultural platform", "Arab News: Elias and Yousef Anastas open a cultural platform"],
+      ["https://ilmanifesto.it/wonder-cabinet-resistere-potenziando-le-forme-artistiche", "il manifesto: resistere potenziando le forme artistiche", "il manifesto: resistere potenziando le forme artistiche"],
+      ["https://artpaper.press/architecture-and-design/wonders-of-bethlehem/", "Art Paper: Wonders of Bethlehem", "Art Paper: Wonders of Bethlehem"]
+    ]}
+  ];
+  var DEFAULT_MAPS = "https://goo.gl/maps/9BhxnnrTfYZZVoMU9";
+  var DEFAULT_WHATSAPP = "https://chat.whatsapp.com/KamHK1cB77aJJbt0YsiRYA";
+
+  var TYPE_AR = { Film:"عرض فيلم", Screening:"عرض فيلم", Performance:"عرض حي", Concert:"حفلة", Workshop:"ورشة", Class:"صف", Radio:"راديو", Reading:"قراءة", Opening:"افتتاح", Dinner:"عشاء", "Open Studio":"استوديو مفتوح", Exhibition:"معرض", Market:"سوق", Bar:"بار", Talk:"حديث" };
+
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function safeUrl(u) {
+    u = String(u || "").trim();
+    if (/^(https?:|mailto:)/i.test(u) || /^\/(?!\/)/.test(u)) return u;
+    return "";
+  }
+  function isExternal(u) { return /^(https?:|mailto:)/i.test(u) && !/^https?:\/\/(www\.)?wondercabinet\.space(\/|$)/i.test(u); }
+  function linkAttrs(u) { return 'href="' + esc(u) + '"' + (/^https?:/i.test(u) && isExternal(u) ? ' target="_blank" rel="noopener"' : ""); }
+  function both(en, ar) {
+    return '<span class="en-only">' + esc(en) + '</span><span class="ar-only ar" dir="rtl">' + esc(ar || en) + '</span>';
+  }
+  function btn(url, en, ar, hi) {
+    return '<a class="lk-btn' + (hi ? ' is-hi' : '') + '" ' + linkAttrs(url) + '><span>' + both(en, ar) + '</span><span class="arw" aria-hidden="true"><span class="en-only">→</span><span class="ar-only ar" dir="rtl">←</span></span></a>';
+  }
+  function img(ref, size) {
+    var r = (ref && ref.asset && ref.asset._ref) || "";
+    if (!r) return "";
+    var id = r.replace(/^image-/, "").replace(/-([a-z0-9]+)$/, ".$1");
+    return "https://cdn.sanity.io/images/" + PROJECT_ID + "/" + DATASET + "/" + id + "?w=" + size + "&h=" + size + "&fit=crop&auto=format&q=70";
+  }
+
+  function ymd(d, tz) {
+    var p = {}; new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(d).forEach(function (x) { p[x.type] = x.value; });
+    return p.year + "-" + p.month + "-" + p.day;
+  }
+  var NOW = new Date(), TODAY = ymd(NOW, HOME_TZ);
+
+  function when(doc, lang) {
+    var tz = (doc.timezone || "").trim() || HOME_TZ;
+    var s = new Date(doc.startDateTime);
+    var hm = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(s);
+    var hasTime = hm !== "00:00";
+    if (lang === "ar") {
+      var d = new Intl.DateTimeFormat("ar-PS", { timeZone: tz, weekday: "long", day: "numeric", month: "long" }).format(s);
+      return hasTime ? d + " · " + new Intl.DateTimeFormat("ar-PS", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(s) : d;
+    }
+    var d2 = new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "short", day: "numeric", month: "short" }).format(s).replace(",", "");
+    return hasTime ? d2 + " · " + new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(s).replace(":00", "") : d2;
+  }
+
+  // Still "coming up" until it ends; with no end time, until the end of its start day.
+  function stillOn(doc) {
+    if (!doc.startDateTime) return false;
+    if (doc.endDateTime) return new Date(doc.endDateTime) >= NOW;
+    var tz = (doc.timezone || "").trim() || HOME_TZ;
+    return ymd(new Date(doc.startDateTime), tz) >= ymd(NOW, tz);
+  }
+
+  function action(doc) {
+    var reg = safeUrl(doc.registerUrl), tix = safeUrl(doc.ticketsUrl);
+    var isTable = /^(dinner|lunch|brunch|restaurant|supper)/i.test(doc.eventType || "") || /\/reserve(\/|\?|$)/i.test(reg);
+    if (reg && isTable) return { url: reg, en: "Book a table", ar: "احجز طاولة" };
+    // A ticket shop link reads "Tickets" even when it was put in the Registration field.
+    var ticketed = doc.admissionType === "ticketed" || /tzkrti\.com/i.test(reg);
+    if (ticketed && (tix || reg)) return { url: tix || reg, en: "Tickets", ar: "تذاكر" };
+    if (reg) return { url: reg, en: "Register", ar: "التسجيل" };
+    return null;
+  }
+
+  function renderEvents(events) {
+    var box = document.getElementById("lkEvents");
+    var seen = {}, list = [];
+    (events || []).forEach(function (doc) {
+      if (list.length >= MAX_EVENTS || !stillOn(doc)) return;
+      var t = (doc.title && doc.title.en) || "";
+      // A recurring series (weekly yoga etc.) shows once, at its next date.
+      var key = doc.recurring ? "r:" + (doc.recurringBaseTitle || t) : "e:" + doc._id;
+      if (seen[key]) return; seen[key] = 1;
+      list.push(doc);
+    });
+    if (!list.length) {
+      box.innerHTML = '<p class="lk-empty">' + both("New dates are coming soon. See the full programme on our website.", "مواعيد جديدة قريباً. البرنامج الكامل على موقعنا.") + '</p>';
+      return;
+    }
+    box.innerHTML = list.map(function (doc) {
+      var id = (doc.slug && doc.slug.current) || doc._id;
+      var page = "/events/" + encodeURIComponent(id);
+      var t = doc.title || {}, a = action(doc), pic = img(doc.cover, 200);
+      var typeEn = doc.recurring && doc.recurringLabel && doc.recurringLabel.en ? doc.recurringLabel.en : (doc.eventType || "");
+      var typeAr = doc.recurring && doc.recurringLabel && doc.recurringLabel.ar ? doc.recurringLabel.ar : (TYPE_AR[doc.eventType] || doc.eventType || "");
+      return '<div class="lk-ev">' +
+        '<a class="lk-ev-main" href="' + esc(page) + '">' +
+          '<span class="lk-ev-pic"' + (pic ? ' style="background-image:url(&quot;' + esc(pic) + '&quot;)"' : '') + '></span>' +
+          '<span class="lk-ev-txt">' +
+            '<span class="lk-ev-when"><span class="en-only">' + esc(when(doc, "en")) + '</span><span class="ar-only ar" dir="rtl">' + esc(when(doc, "ar")) + '</span></span>' +
+            '<span class="lk-ev-title">' + both(t.en || t.ar || "", t.ar || t.en || "") + '</span>' +
+            (typeEn ? '<span class="lk-ev-type">' + both(typeEn, typeAr) + '</span>' : '') +
+          '</span>' +
+        '</a>' +
+        (a ? '<a class="lk-ev-act" ' + linkAttrs(a.url) + '>' + both(a.en, a.ar) + '</a>' : '') +
+      '</div>';
+    }).join("");
+  }
+
+  function renderPinned(links) {
+    var sec = document.getElementById("lkPinned");
+    var html = (links || []).filter(function (l) {
+      if (!l || !safeUrl(l.url) || !l.label || !(l.label.en || l.label.ar)) return false;
+      if (l.showFrom && TODAY < l.showFrom) return false;
+      if (l.showUntil && TODAY > l.showUntil) return false;
+      return true;
+    }).map(function (l) { return btn(safeUrl(l.url), l.label.en || l.label.ar, l.label.ar || l.label.en, l.highlight); }).join("");
+    if (html) { sec.innerHTML = html; sec.hidden = false; }
+  }
+
+  function renderSections(settings) {
+    var social = {};
+    ((settings && settings.socialLinks) || []).forEach(function (l) { if (l && l.label && safeUrl(l.url)) social[l.label.trim().toLowerCase()] = safeUrl(l.url); });
+    var sub = {
+      MAPS: (settings && safeUrl(settings.mapsUrl)) || DEFAULT_MAPS,
+      WHATSAPP: social["whatsapp"] || DEFAULT_WHATSAPP
+    };
+    // A pinned button with the same link hides its copy below.
+    var pinned = {};
+    ((settings && settings.bioLinks) || []).forEach(function (l) { if (l && l.url) pinned[String(l.url).replace(/\/+$/, "")] = 1; });
+    document.getElementById("lkSections").innerHTML = LINK_SECTIONS.map(function (s) {
+      var items = s.links.map(function (it) { return [sub[it[0]] || it[0], it[1], it[2]]; })
+        .filter(function (it) { return !pinned[it[0].replace(/\/+$/, "")]; })
+        .map(function (it) { return btn(it[0], it[1], it[2]); }).join("");
+      if (!items) return "";
+      if (s.fold) {
+        return '<section class="lk-sec"><details class="lk-more"><summary>' + both(s.en, s.ar) + '</summary><div class="lk-list">' + items + '</div></details></section>';
+      }
+      return '<section class="lk-sec"><h2 class="lk-head">' + both(s.en, s.ar) + '</h2>' +
+        (s.note ? '<p class="lk-note">' + both(s.note[0], s.note[1]) + '</p>' : '') + items + '</section>';
+    }).join("");
+    // Social row follows the site settings where they are set there.
+    var row = document.getElementById("lkSocial").children;
+    if (social["instagram"]) row[0].href = social["instagram"];
+    if (social["facebook"]) row[3].href = social["facebook"];
+  }
+
+  renderSections(null); // standing links show at once, even before Sanity answers
+
+  var q = '{' +
+    '"settings": *[_type == "siteSettings"][0]{ socialLinks, bioLinks, mapsUrl },' +
+    '"events": *[_type == "event" && defined(startDateTime) && coalesce(endDateTime, startDateTime) >= $since] | order(startDateTime asc) [0...60] { _id, slug, title, eventType, startDateTime, endDateTime, timezone, recurring, recurringLabel, recurringBaseTitle, registerUrl, admissionType, ticketsUrl, cover }' +
+  '}';
+  var since = new Date(NOW.getTime() - 36 * 3600 * 1000).toISOString(); // a day and a half back keeps today's all-day events; stillOn() trims the rest
+  var url = "https://" + PROJECT_ID + ".api.sanity.io/" + API + "/data/query/" + DATASET +
+    "?query=" + encodeURIComponent(q) + "&%24since=" + encodeURIComponent(JSON.stringify(since));
+  fetch(url).then(function (r) { return r.json(); }).then(function (j) {
+    var res = (j && j.result) || {};
+    renderPinned(res.settings && res.settings.bioLinks);
+    renderSections(res.settings);
+    renderEvents(res.events);
+  }).catch(function (err) {
+    console.warn("[WC] links fetch failed", err);
+    document.getElementById("lkEvents").innerHTML = '<p class="lk-empty">' + both("See what's on in the full programme on our website.", "البرنامج الكامل على موقعنا.") + '</p>';
+  });
+
+  // Language toggle: same key as the rest of the site, so a choice carries over.
+  function setLang(l) {
+    document.documentElement.setAttribute("data-lang", l);
+    document.documentElement.setAttribute("lang", l);
+    document.querySelectorAll("[data-lang-btn]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.langBtn === l)); });
+  }
+  document.querySelectorAll("[data-lang-btn]").forEach(function (b) {
+    b.addEventListener("click", function () { setLang(b.dataset.langBtn); try { localStorage.setItem("twc-lang", b.dataset.langBtn); } catch (e) {} });
+  });
+  try { var saved = localStorage.getItem("twc-lang"); if (saved === "ar" || saved === "en") setLang(saved); } catch (e) {}
+})();
+</script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 import {localeString} from './objects/localeString'
 import {localeText} from './objects/localeText'
 import {linkItem} from './objects/linkItem'
+import {bioLink} from './objects/bioLink'
 import {
   contentText,
   contentPullquote,
@@ -35,6 +36,7 @@ export const schemaTypes = [
   localeString,
   localeText,
   linkItem,
+  bioLink,
   contentText,
   contentPullquote,
   contentAudio,
