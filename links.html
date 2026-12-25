@@ -111,6 +111,13 @@
   html[data-lang="ar"] .lk-feat-act{ font-size: 18px; text-transform: none; }
   .lk-feat-act:hover{ background: var(--highlight); color: var(--ink); }
 
+  /* Today / Happening tomorrow: yellow tag, and the row's edge in yellow */
+  .lk-soon{ align-self: flex-start; display: inline-block; margin: 0 0 6px; padding: 3px 8px; background: var(--highlight); color: var(--ink);
+    border: 2px solid var(--ink); font-size: 11px; font-weight: 700; text-transform: uppercase; line-height: 1.2; }
+  html[data-lang="ar"] .lk-soon{ font-size: 14px; text-transform: none; }
+  .lk-ev.is-soon, .lk-feat.is-soon{ box-shadow: 6px 6px 0 var(--highlight); }
+  html[data-lang="ar"] .lk-ev.is-soon, html[data-lang="ar"] .lk-feat.is-soon{ box-shadow: -6px 6px 0 var(--highlight); }
+
   html[data-lang="ar"] .lk{ direction: rtl; }
 </style>
 </head>
@@ -263,6 +270,21 @@
     return ymd(new Date(doc.startDateTime), tz) >= ymd(NOW, tz);
   }
 
+  // "today" or "tomorrow" in the event's own time zone (an event that began
+  // earlier and is still on counts as today), otherwise "".
+  function soon(doc) {
+    var tz = (doc.timezone || "").trim() || HOME_TZ;
+    var start = ymd(new Date(doc.startDateTime), tz), today = ymd(NOW, tz);
+    var tomorrow = ymd(new Date(NOW.getTime() + 86400000), tz);
+    if (start <= today) return "today";
+    if (start === tomorrow) return "tomorrow";
+    return "";
+  }
+  function soonTag(s) {
+    if (!s) return "";
+    return '<span class="lk-soon">' + (s === "today" ? both("Today", "اليوم") : both("Happening tomorrow", "غداً")) + '</span>';
+  }
+
   function action(doc) {
     var reg = safeUrl(doc.registerUrl), tix = safeUrl(doc.ticketsUrl);
     var isTable = /^(dinner|lunch|brunch|restaurant|supper)/i.test(doc.eventType || "") || /\/reserve(\/|\?|$)/i.test(reg);
@@ -284,16 +306,18 @@
       title: both(t.en || t.ar || "", t.ar || t.en || ""),
       whenHtml: '<span class="en-only">' + esc(when(doc, "en")) + '</span><span class="ar-only ar" dir="rtl">' + esc(when(doc, "ar")) + '</span>',
       type: typeEn ? both(typeEn, typeAr) : "",
-      act: action(doc)
+      act: action(doc),
+      soon: soon(doc)
     };
   }
 
   // Large card: big picture on top, then date, title and the action.
   function featureCard(o) {
-    return '<div class="lk-feat">' +
+    return '<div class="lk-feat' + (o.soon ? ' is-soon' : '') + '">' +
       '<a class="lk-feat-main" ' + linkAttrs(o.url) + '>' +
         (o.pic ? '<span class="lk-feat-pic" style="background-image:url(&quot;' + esc(o.pic) + '&quot;)"></span>' : '') +
         '<span class="lk-feat-txt">' +
+          soonTag(o.soon) +
           (o.whenHtml ? '<span class="lk-ev-when">' + o.whenHtml + '</span>' : '') +
           '<span class="lk-feat-title">' + o.title + '</span>' +
           (o.type ? '<span class="lk-ev-type">' + o.type + '</span>' : '') +
@@ -325,13 +349,14 @@
     }
     box.innerHTML = feat.map(function (doc) {
       var b = eventBits(doc);
-      return featureCard({ url: b.page, pic: img(doc.cover, 1000, 750), whenHtml: b.whenHtml, title: b.title, type: b.type, act: b.act });
+      return featureCard({ url: b.page, pic: img(doc.cover, 1000, 750), whenHtml: b.whenHtml, title: b.title, type: b.type, act: b.act, soon: b.soon });
     }).join("") + list.map(function (doc) {
       var b = eventBits(doc), pic = img(doc.cover, 200, 200);
-      return '<div class="lk-ev">' +
+      return '<div class="lk-ev' + (b.soon ? ' is-soon' : '') + '">' +
         '<a class="lk-ev-main" href="' + esc(b.page) + '">' +
           '<span class="lk-ev-pic"' + (pic ? ' style="background-image:url(&quot;' + esc(pic) + '&quot;)"' : '') + '></span>' +
           '<span class="lk-ev-txt">' +
+            soonTag(b.soon) +
             '<span class="lk-ev-when">' + b.whenHtml + '</span>' +
             '<span class="lk-ev-title">' + b.title + '</span>' +
             (b.type ? '<span class="lk-ev-type">' + b.type + '</span>' : '') +
