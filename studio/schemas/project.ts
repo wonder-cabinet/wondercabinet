@@ -43,6 +43,13 @@ export const project = defineType({
       options: {list: ['In Development', 'Active', 'Ongoing', 'Completed'], layout: 'dropdown'},
     }),
     defineField({name: 'year', title: 'Year', type: 'number'}),
+    defineField({
+      name: 'showOnLinksPage',
+      title: 'Show on the links page',
+      description: 'Adds a button for this page to wondercabinet.space/links (the Instagram link in bio), under Projects.',
+      type: 'boolean',
+      initialValue: false,
+    }),
     defineField({name: 'funders', title: 'Funders', type: 'array', of: [{type: 'string'}]}),
     defineField({name: 'partners', title: 'Partners', type: 'array', of: [{type: 'string'}]}),
     defineField({name: 'coverImage', title: 'Cover image', type: 'image', options: {hotspot: true}}),

@@ -14,6 +14,13 @@ export const artist = defineType({
     defineField({name: 'name', title: 'Name', type: 'localeString'}),
     defineField({name: 'slug', title: 'Slug', type: 'slug', options: {source: 'name.en'}}),
     defineField({name: 'bio', title: 'Bio', type: 'localeText'}),
+    defineField({
+      name: 'showOnLinksPage',
+      title: 'Show on the links page',
+      description: 'Adds a button for this page to wondercabinet.space/links (the Instagram link in bio), under Artists.',
+      type: 'boolean',
+      initialValue: false,
+    }),
     defineField({name: 'photo', title: 'Photo', type: 'image', options: {hotspot: true}}),
     defineField({
       name: 'discipline',

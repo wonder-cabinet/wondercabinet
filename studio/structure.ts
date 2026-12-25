@@ -191,6 +191,15 @@ export const structure = (S: StructureBuilder) =>
             .documentId('contributePage')
         ),
 
+      // ── LINKS PAGE (singleton) ───────────────────────
+      S.listItem()
+        .title('Links page (Instagram)')
+        .child(
+          S.document()
+            .schemaType('linksPage')
+            .documentId('linksPage')
+        ),
+
       // ── SETTINGS (singleton) ─────────────────────────
       S.listItem()
         .title('Site Settings')

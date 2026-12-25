@@ -24,6 +24,7 @@ import {artwork} from './artwork'
 import {siteSettings} from './siteSettings'
 import {aboutSection} from './aboutSection'
 import {contributePage} from './contributePage'
+import {linksPage} from './linksPage'
 import {weeklyIssue} from './weeklyIssue'
 import {seasonProgram} from './seasonProgram'
 import {digestColorHistory} from './digestColorHistory'
@@ -58,6 +59,7 @@ export const schemaTypes = [
   siteSettings,
   aboutSection,
   contributePage,
+  linksPage,
   weeklyIssue,
   seasonProgram,
   digestColorHistory,
