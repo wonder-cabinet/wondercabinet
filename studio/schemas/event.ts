@@ -161,7 +161,7 @@ export const event = defineType({
     defineField({
       name: 'featureOnLinksPage',
       title: 'Feature on the links page',
-      description: 'Shows this event large, with a big picture, at the top of the events on wondercabinet.space/links.',
+      description: 'Shows this event large, with a big picture, in its date order among the events on wondercabinet.space/links.',
       type: 'boolean',
       initialValue: false,
     }),

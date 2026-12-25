@@ -34,6 +34,15 @@ export const linksPage = defineType({
       hidden: ({document}) => (document as any)?.showEvents === false,
     }),
     defineField({
+      name: 'highlightDays',
+      title: 'Highlight events in the next … days',
+      description: 'Events starting within this many days get a yellow panel and a tag (Today, Happening tomorrow, In 3 days). 0 turns it off.',
+      type: 'number',
+      initialValue: 5,
+      validation: (r) => r.min(0).max(31),
+      hidden: ({document}) => (document as any)?.showEvents === false,
+    }),
+    defineField({
       name: 'sections',
       title: 'Sections (below the events)',
       description: 'Each section has a heading and its buttons. Drag to reorder.',
