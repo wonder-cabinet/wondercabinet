@@ -73,12 +73,12 @@
     },
     {
       "source": "/reserve/:name/:period",
-      "destination": "/reserve"
+      "destination": "/api/share?t=reserve&id=:name/:period"
     }
   ],
   "functions": {
     "api/share.mjs": {
-      "includeFiles": "{event,artist,project}.html"
+      "includeFiles": "{event.html,artist.html,project.html,reserve/index.html}"
     }
   }
 }
