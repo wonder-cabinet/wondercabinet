@@ -151,6 +151,20 @@ export const event = defineType({
         allowCustomValue: true,
       },
     }),
+    defineField({
+      name: 'hideFromLinksPage',
+      title: 'Hide from the links page',
+      description: 'Upcoming events show on wondercabinet.space/links (the Instagram link in bio) by themselves. Tick to leave this one out.',
+      type: 'boolean',
+      initialValue: false,
+    }),
+    defineField({
+      name: 'featureOnLinksPage',
+      title: 'Feature on the links page',
+      description: 'Shows this event large, with a big picture, at the top of the events on wondercabinet.space/links.',
+      type: 'boolean',
+      initialValue: false,
+    }),
     defineField({name: 'recurring', title: 'Recurring', type: 'boolean', initialValue: false}),
     defineField({name: 'recurringLabel', title: 'Recurring label', type: 'localeString', description: 'e.g. "Every Tuesday"'}),
     defineField({

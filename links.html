@@ -19,10 +19,10 @@
 <link rel="stylesheet" href="/assets/hover.css?v=4" />
 <style>
   /* Link-in-bio page for Instagram (replaces linktr.ee/wonder.cabinet).
-     Fills itself: pinned buttons from Site Settings > "Link in bio: pinned
-     buttons", then every upcoming event from Sanity, nearest first, with its
-     own Tickets / Register / Book a table link, then the standing sections
-     below (LINK_SECTIONS in the script). Nothing here needs editing per event. */
+     Fills itself from Sanity: upcoming events (nearest first; an event can be
+     hidden or featured from its own page), then the "Links page (Instagram)"
+     document in the Studio (pinned buttons, sections, featured links), plus
+     any project or artist switched on with "Show on the links page". */
   .lk{ max-width: 620px; margin: 0 auto; padding: 0 var(--pad) 48px; }
 
   .lk-hero{ padding: 28px 0 8px; text-align: center; }
@@ -97,6 +97,20 @@
   .lk-more .lk-list{ padding: 10px 10px 0; }
   html[data-lang="ar"] .lk-more > summary{ font-size: 18px; text-transform: none; }
 
+  /* Featured: a large card with a big picture (event: "Feature on the links
+     page"; Studio link: "Featured"). */
+  .lk-feat{ border: 2px solid var(--ink); margin: 0 0 12px; background: var(--bg); }
+  .lk-feat-main{ display: block; color: var(--ink); text-decoration: none; }
+  .lk-feat-main:hover{ background: var(--ink); color: var(--bg); }
+  .lk-feat-pic{ display: block; aspect-ratio: 4 / 3; background: var(--ink) center / cover no-repeat; border-bottom: 2px solid var(--ink); }
+  .lk-feat-txt{ display: block; padding: 14px 16px; }
+  .lk-feat-title{ display: block; font-size: clamp(22px, 6vw, 30px); line-height: 1.05; font-weight: 700; text-transform: uppercase; margin-top: 6px; overflow-wrap: anywhere; }
+  html[data-lang="ar"] .lk-feat-title{ font-size: clamp(24px, 7vw, 32px); line-height: 1.3; text-transform: none; }
+  .lk-feat-act{ display: flex; justify-content: space-between; align-items: center; min-height: 52px; padding: 0 16px;
+    border-top: 2px solid var(--ink); background: var(--ink); color: var(--bg); font-weight: 700; font-size: 14px; text-transform: uppercase; text-decoration: none; }
+  html[data-lang="ar"] .lk-feat-act{ font-size: 18px; text-transform: none; }
+  .lk-feat-act:hover{ background: var(--highlight); color: var(--ink); }
+
   html[data-lang="ar"] .lk{ direction: rtl; }
 </style>
 </head>
@@ -123,7 +137,7 @@
   <section class="lk-hero">
     <span class="logo" role="img" aria-label="Wonder Cabinet"></span>
     <h1 class="lk-title">The Wonder Cabinet<span class="ar" dir="rtl">مجلس العجب</span></h1>
-    <p class="lk-bio"><span class="en-only">A multidisciplinary production and cultural space in Bethlehem, Palestine.</span><span class="ar-only ar" dir="rtl">فضاء متعدد التخصصات للإنتاج والثقافة في بيت لحم، فلسطين.</span></p>
+    <p class="lk-bio" id="lkBio"><span class="en-only">A multidisciplinary production and cultural space in Bethlehem, Palestine.</span><span class="ar-only ar" dir="rtl">فضاء متعدد التخصصات للإنتاج والثقافة في بيت لحم، فلسطين.</span></p>
     <nav class="lk-social" id="lkSocial" aria-label="Social">
       <a href="https://instagram.com/wonder.cabinet" target="_blank" rel="noopener">Instagram</a>
       <a href="https://soundcloud.com/wonder-cabinet" target="_blank" rel="noopener">SoundCloud</a>
@@ -134,7 +148,7 @@
 
   <section class="lk-sec" id="lkPinned" hidden></section>
 
-  <section class="lk-sec">
+  <section class="lk-sec" id="lkEventsSec">
     <h2 class="lk-head"><span class="en-only">Coming up</span><span class="ar-only ar" dir="rtl">قريباً</span></h2>
     <div id="lkEvents"><div class="lk-loading"></div><div class="lk-loading"></div><div class="lk-loading"></div></div>
   </section>
@@ -150,47 +164,49 @@
   var PROJECT_ID = "xdtj605l", DATASET = "production", API = "v2024-01-01";
   var HOME_TZ = "Asia/Hebron";
   var MAX_EVENTS = 20;            // most events to list
-  var DAYS_AHEAD = 31;            // only events starting within the next month
+  var DAYS_AHEAD = 31;            // default: events starting within the next month (Studio: Links page)
 
-  // Standing links, taken from linktr.ee/wonder.cabinet (Dec 2026).
-  // [link, English, Arabic]. A section with fold:true starts closed.
-  var LINK_SECTIONS = [
-    { en: "Visit", ar: "زورونا", note: ["Every day · 9:00 – 23:00 · Karkafeh Street, Bethlehem", "كل يوم · ٩:٠٠ – ٢٣:٠٠ · شارع كركفة، بيت لحم"], links: [
-      ["/#programme", "Full programme", "البرنامج الكامل"],
-      ["MAPS", "Location", "الموقع"],
-      ["WHATSAPP", "Community (WhatsApp)", "مجتمعنا على واتساب"],
-      ["https://docs.google.com/forms/d/e/1FAIpQLSeydzmiB7NWiCZM4NM6YuBnl3Kvegc_Q6mI4_I-7dMDS9_bPg/viewform", "Co-working space: iPad booking", "مساحة العمل المشتركة: حجز iPad"],
-      ["https://forms.gle/tUZ9X71wi7KRLYHD6", "Feedback form", "نموذج الملاحظات"]
+  // Everything below the events is edited in the Studio under "Links page
+  // (Instagram)". This copy is only used until that document is published,
+  // or if Sanity can't be reached. Same shape as the Studio's sections.
+  function L(url, en, ar) { return { url: url, label: { en: en, ar: ar || en } }; }
+  var FALLBACK_SECTIONS = [
+    { title: { en: "Visit", ar: "زورونا" }, note: { en: "Every day · 9:00 – 23:00 · Karkafeh Street, Bethlehem", ar: "كل يوم · ٩:٠٠ – ٢٣:٠٠ · شارع كركفة، بيت لحم" }, links: [
+      L("/#programme", "Full programme", "البرنامج الكامل"),
+      L("MAPS", "Location", "الموقع"),
+      L("WHATSAPP", "Community (WhatsApp)", "مجتمعنا على واتساب"),
+      L("https://docs.google.com/forms/d/e/1FAIpQLSeydzmiB7NWiCZM4NM6YuBnl3Kvegc_Q6mI4_I-7dMDS9_bPg/viewform", "Co-working space: iPad booking", "مساحة العمل المشتركة: حجز iPad"),
+      L("https://forms.gle/tUZ9X71wi7KRLYHD6", "Feedback form", "نموذج الملاحظات")
     ]},
-    { en: "Contribute", ar: "ساهموا", links: [
-      ["https://www.every.org/the-wonder-cabinet", "Contribute to Wonder Cabinet", "ساهموا في مجلس العجب"],
-      ["https://apnature.org/en/gaza", "Gaza: The Arab Group for the Protection of Nature", "غزة: المجموعة العربية لحماية الطبيعة"]
+    { title: { en: "Contribute", ar: "ساهموا" }, links: [
+      L("/contribute", "Contribute to Wonder Cabinet", "ساهموا في مجلس العجب"),
+      L("https://apnature.org/en/gaza", "Gaza: The Arab Group for the Protection of Nature", "غزة: المجموعة العربية لحماية الطبيعة")
     ]},
-    { en: "Listen", ar: "استمعوا", links: [
-      ["https://www.nts.live/shows/the-wonder-cabinet", "Our show on NTS Radio", "برنامجنا على راديو NTS"],
-      ["https://www.radioalhara.net", "Radio Alhara", "راديو الحارة"],
-      ["https://soundcloud.com/wonder-cabinet", "SoundCloud", "ساوند كلاود"]
+    { title: { en: "Listen", ar: "استمعوا" }, links: [
+      L("https://www.nts.live/shows/the-wonder-cabinet", "Our show on NTS Radio", "برنامجنا على راديو NTS"),
+      L("https://www.radioalhara.net", "Radio Alhara", "راديو الحارة"),
+      L("https://soundcloud.com/wonder-cabinet", "SoundCloud", "ساوند كلاود")
     ]},
-    { en: "Join", ar: "انضموا", links: [
-      ["https://docs.google.com/forms/d/e/1FAIpQLSdI4voxEI3ZwoLZk2FlOpyv-vsQOxi-HBVD4HWeafYU6SdduQ/viewform", "Yoga classes with Eilda Zaghmout", "حصص يوغا مع ايلدا زغموط"],
-      ["https://forms.gle/BgmnBB5A6MT5m52w9", "Wonder Cabinet darkroom", "الغرفة المظلمة في مجلس العجب"]
+    { title: { en: "Join", ar: "انضموا" }, links: [
+      L("https://docs.google.com/forms/d/e/1FAIpQLSdI4voxEI3ZwoLZk2FlOpyv-vsQOxi-HBVD4HWeafYU6SdduQ/viewform", "Yoga classes with Eilda Zaghmout", "حصص يوغا مع ايلدا زغموط"),
+      L("https://forms.gle/BgmnBB5A6MT5m52w9", "Wonder Cabinet darkroom", "الغرفة المظلمة في مجلس العجب")
     ]},
-    { en: "Projects", ar: "مشاريع", links: [
-      ["http://soundsofplaces.wondercabinet.space", "Sounds of Places", "أصوات الأماكن"],
-      ["https://constellation.bandcamp.com/album/bethlehem", "BETHLEHEM, the album (Constellation Records)", "ألبوم بيت لحم (Constellation Records)"],
-      ["https://youtu.be/fnilwE3HIvg", "Faster than light, always", "Faster than light, always"]
+    { title: { en: "Projects", ar: "مشاريع" }, links: [
+      L("http://soundsofplaces.wondercabinet.space", "Sounds of Places", "أصوات الأماكن"),
+      L("https://constellation.bandcamp.com/album/bethlehem", "BETHLEHEM, the album (Constellation Records)", "ألبوم بيت لحم (Constellation Records)"),
+      L("https://youtu.be/fnilwE3HIvg", "Faster than light, always")
     ]},
-    { en: "Press", ar: "في الصحافة", fold: true, links: [
-      ["https://the.akdn/en/how-we-work/our-agencies/aga-khan-trust-culture/akaa/wonder-cabinet", "Aga Khan Award for Architecture 2025, shortlist", "جائزة الآغا خان للعمارة ٢٠٢٥، القائمة القصيرة"],
-      ["https://www.admiddleeast.com/story/ad100-2024-designers-shaping-the-future", "AD100 2024: Meet Our Future Visionaries", "AD100 2024: Meet Our Future Visionaries"],
-      ["https://www.wallpaper.com/architecture/the-wonder-cabinet-aau-anastas-bethlehem", "Wallpaper*: The Wonder Cabinet fosters creativity in Bethlehem", "Wallpaper*: The Wonder Cabinet fosters creativity in Bethlehem"],
-      ["https://www.dezeen.com/2023/09/11/aau-anastas-designs-wonder-cabinet-bethlehem-hub-makers-creatives-architecture/", "Dezeen: AAU Anastas designs The Wonder Cabinet", "Dezeen: AAU Anastas designs The Wonder Cabinet"],
-      ["https://news.artnet.com/art-world/wonder-cabinet-bethlehem-2349940", "Artnet News: A new experimental art center in Bethlehem", "Artnet News: A new experimental art center in Bethlehem"],
-      ["https://www.gqmiddleeast.com/culture/wonder-cabinet-cultural-palestine", "GQ Middle East: A new cultural space in Palestine", "GQ Middle East: A new cultural space in Palestine"],
-      ["https://www.admiddleeast.com/story/in-palestine-west-bank-wonder-cabinet-new-cultural-space", "AD Middle East: Fostering creative collaborations", "AD Middle East: Fostering creative collaborations"],
-      ["https://www.arabnews.com/node/2352676/lifestyle", "Arab News: Elias and Yousef Anastas open a cultural platform", "Arab News: Elias and Yousef Anastas open a cultural platform"],
-      ["https://ilmanifesto.it/wonder-cabinet-resistere-potenziando-le-forme-artistiche", "il manifesto: resistere potenziando le forme artistiche", "il manifesto: resistere potenziando le forme artistiche"],
-      ["https://artpaper.press/architecture-and-design/wonders-of-bethlehem/", "Art Paper: Wonders of Bethlehem", "Art Paper: Wonders of Bethlehem"]
+    { title: { en: "Press", ar: "في الصحافة" }, folded: true, links: [
+      L("https://the.akdn/en/how-we-work/our-agencies/aga-khan-trust-culture/akaa/wonder-cabinet", "Aga Khan Award for Architecture 2025, shortlist", "جائزة الآغا خان للعمارة ٢٠٢٥، القائمة القصيرة"),
+      L("https://www.admiddleeast.com/story/ad100-2024-designers-shaping-the-future", "AD100 2024: Meet Our Future Visionaries"),
+      L("https://www.wallpaper.com/architecture/the-wonder-cabinet-aau-anastas-bethlehem", "Wallpaper*: The Wonder Cabinet fosters creativity in Bethlehem"),
+      L("https://www.dezeen.com/2023/09/11/aau-anastas-designs-wonder-cabinet-bethlehem-hub-makers-creatives-architecture/", "Dezeen: AAU Anastas designs The Wonder Cabinet"),
+      L("https://news.artnet.com/art-world/wonder-cabinet-bethlehem-2349940", "Artnet News: A new experimental art center in Bethlehem"),
+      L("https://www.gqmiddleeast.com/culture/wonder-cabinet-cultural-palestine", "GQ Middle East: A new cultural space in Palestine"),
+      L("https://www.admiddleeast.com/story/in-palestine-west-bank-wonder-cabinet-new-cultural-space", "AD Middle East: Fostering creative collaborations"),
+      L("https://www.arabnews.com/node/2352676/lifestyle", "Arab News: Elias and Yousef Anastas open a cultural platform"),
+      L("https://ilmanifesto.it/wonder-cabinet-resistere-potenziando-le-forme-artistiche", "il manifesto: resistere potenziando le forme artistiche"),
+      L("https://artpaper.press/architecture-and-design/wonders-of-bethlehem/", "Art Paper: Wonders of Bethlehem")
     ]}
   ];
   var DEFAULT_MAPS = "https://goo.gl/maps/9BhxnnrTfYZZVoMU9";
@@ -209,14 +225,15 @@
   function both(en, ar) {
     return '<span class="en-only">' + esc(en) + '</span><span class="ar-only ar" dir="rtl">' + esc(ar || en) + '</span>';
   }
+  function arrow() { return '<span class="arw" aria-hidden="true"><span class="en-only">→</span><span class="ar-only ar" dir="rtl">←</span></span>'; }
   function btn(url, en, ar, hi) {
-    return '<a class="lk-btn' + (hi ? ' is-hi' : '') + '" ' + linkAttrs(url) + '><span>' + both(en, ar) + '</span><span class="arw" aria-hidden="true"><span class="en-only">→</span><span class="ar-only ar" dir="rtl">←</span></span></a>';
+    return '<a class="lk-btn' + (hi ? ' is-hi' : '') + '" ' + linkAttrs(url) + '><span>' + both(en, ar) + '</span>' + arrow() + '</a>';
   }
-  function img(ref, size) {
+  function img(ref, w, h) {
     var r = (ref && ref.asset && ref.asset._ref) || "";
     if (!r) return "";
     var id = r.replace(/^image-/, "").replace(/-([a-z0-9]+)$/, ".$1");
-    return "https://cdn.sanity.io/images/" + PROJECT_ID + "/" + DATASET + "/" + id + "?w=" + size + "&h=" + size + "&fit=crop&auto=format&q=70";
+    return "https://cdn.sanity.io/images/" + PROJECT_ID + "/" + DATASET + "/" + id + "?w=" + w + "&h=" + h + "&fit=crop&auto=format&q=72";
   }
 
   function ymd(d, tz) {
@@ -224,7 +241,6 @@
     return p.year + "-" + p.month + "-" + p.day;
   }
   var NOW = new Date(), TODAY = ymd(NOW, HOME_TZ);
-  var HORIZON = new Date(NOW.getTime() + DAYS_AHEAD * 86400000);
 
   function when(doc, lang) {
     var tz = (doc.timezone || "").trim() || HOME_TZ;
@@ -258,94 +274,164 @@
     return null;
   }
 
-  function renderEvents(events) {
-    var box = document.getElementById("lkEvents");
-    var seen = {}, list = [];
+  function eventBits(doc) {
+    var id = (doc.slug && doc.slug.current) || doc._id;
+    var typeEn = doc.recurring && doc.recurringLabel && doc.recurringLabel.en ? doc.recurringLabel.en : (doc.eventType || "");
+    var typeAr = doc.recurring && doc.recurringLabel && doc.recurringLabel.ar ? doc.recurringLabel.ar : (TYPE_AR[doc.eventType] || doc.eventType || "");
+    var t = doc.title || {};
+    return {
+      page: "/events/" + encodeURIComponent(id),
+      title: both(t.en || t.ar || "", t.ar || t.en || ""),
+      whenHtml: '<span class="en-only">' + esc(when(doc, "en")) + '</span><span class="ar-only ar" dir="rtl">' + esc(when(doc, "ar")) + '</span>',
+      type: typeEn ? both(typeEn, typeAr) : "",
+      act: action(doc)
+    };
+  }
+
+  // Large card: big picture on top, then date, title and the action.
+  function featureCard(o) {
+    return '<div class="lk-feat">' +
+      '<a class="lk-feat-main" ' + linkAttrs(o.url) + '>' +
+        (o.pic ? '<span class="lk-feat-pic" style="background-image:url(&quot;' + esc(o.pic) + '&quot;)"></span>' : '') +
+        '<span class="lk-feat-txt">' +
+          (o.whenHtml ? '<span class="lk-ev-when">' + o.whenHtml + '</span>' : '') +
+          '<span class="lk-feat-title">' + o.title + '</span>' +
+          (o.type ? '<span class="lk-ev-type">' + o.type + '</span>' : '') +
+        '</span>' +
+      '</a>' +
+      (o.act ? '<a class="lk-feat-act" ' + linkAttrs(o.act.url) + '>' + both(o.act.en, o.act.ar) + arrow() + '</a>' : '') +
+    '</div>';
+  }
+
+  function renderEvents(events, page) {
+    var sec = document.getElementById("lkEventsSec"), box = document.getElementById("lkEvents");
+    if (page && page.showEvents === false) { sec.hidden = true; return; }
+    var days = (page && page.daysAhead) || DAYS_AHEAD;
+    var horizon = new Date(NOW.getTime() + days * 86400000);
+    var seen = {}, feat = [], list = [];
     (events || []).forEach(function (doc) {
-      if (list.length >= MAX_EVENTS || !stillOn(doc)) return;
-      if (new Date(doc.startDateTime) > HORIZON) return;
+      if (doc.hideFromLinksPage || !stillOn(doc)) return;
       var t = (doc.title && doc.title.en) || "";
       // A recurring series (weekly yoga etc.) shows once, at its next date.
       var key = doc.recurring ? "r:" + (doc.recurringBaseTitle || t) : "e:" + doc._id;
-      if (seen[key]) return; seen[key] = 1;
-      list.push(doc);
+      if (seen[key]) return;
+      if (doc.featureOnLinksPage) { seen[key] = 1; feat.push(doc); return; } // featured: shown even beyond the window
+      if (list.length >= MAX_EVENTS || new Date(doc.startDateTime) > horizon) return;
+      seen[key] = 1; list.push(doc);
     });
-    if (!list.length) {
+    if (!feat.length && !list.length) {
       box.innerHTML = '<p class="lk-empty">' + both("Nothing in the next month yet. New dates are coming soon.", "لا مواعيد في الشهر القادم بعد. مواعيد جديدة قريباً.") + '</p>';
       return;
     }
-    box.innerHTML = list.map(function (doc) {
-      var id = (doc.slug && doc.slug.current) || doc._id;
-      var page = "/events/" + encodeURIComponent(id);
-      var t = doc.title || {}, a = action(doc), pic = img(doc.cover, 200);
-      var typeEn = doc.recurring && doc.recurringLabel && doc.recurringLabel.en ? doc.recurringLabel.en : (doc.eventType || "");
-      var typeAr = doc.recurring && doc.recurringLabel && doc.recurringLabel.ar ? doc.recurringLabel.ar : (TYPE_AR[doc.eventType] || doc.eventType || "");
+    box.innerHTML = feat.map(function (doc) {
+      var b = eventBits(doc);
+      return featureCard({ url: b.page, pic: img(doc.cover, 1000, 750), whenHtml: b.whenHtml, title: b.title, type: b.type, act: b.act });
+    }).join("") + list.map(function (doc) {
+      var b = eventBits(doc), pic = img(doc.cover, 200, 200);
       return '<div class="lk-ev">' +
-        '<a class="lk-ev-main" href="' + esc(page) + '">' +
+        '<a class="lk-ev-main" href="' + esc(b.page) + '">' +
           '<span class="lk-ev-pic"' + (pic ? ' style="background-image:url(&quot;' + esc(pic) + '&quot;)"' : '') + '></span>' +
           '<span class="lk-ev-txt">' +
-            '<span class="lk-ev-when"><span class="en-only">' + esc(when(doc, "en")) + '</span><span class="ar-only ar" dir="rtl">' + esc(when(doc, "ar")) + '</span></span>' +
-            '<span class="lk-ev-title">' + both(t.en || t.ar || "", t.ar || t.en || "") + '</span>' +
-            (typeEn ? '<span class="lk-ev-type">' + both(typeEn, typeAr) + '</span>' : '') +
+            '<span class="lk-ev-when">' + b.whenHtml + '</span>' +
+            '<span class="lk-ev-title">' + b.title + '</span>' +
+            (b.type ? '<span class="lk-ev-type">' + b.type + '</span>' : '') +
           '</span>' +
         '</a>' +
-        (a ? '<a class="lk-ev-act" ' + linkAttrs(a.url) + '>' + both(a.en, a.ar) + '</a>' : '') +
+        (b.act ? '<a class="lk-ev-act" ' + linkAttrs(b.act.url) + '>' + both(b.act.en, b.act.ar) + '</a>' : '') +
       '</div>';
     }).join("");
   }
 
-  function renderPinned(links) {
-    var sec = document.getElementById("lkPinned");
-    var html = (links || []).filter(function (l) {
-      if (!l || !safeUrl(l.url) || !l.label || !(l.label.en || l.label.ar)) return false;
-      if (l.showFrom && TODAY < l.showFrom) return false;
-      if (l.showUntil && TODAY > l.showUntil) return false;
-      return true;
-    }).map(function (l) { return btn(safeUrl(l.url), l.label.en || l.label.ar, l.label.ar || l.label.en, l.highlight); }).join("");
-    if (html) { sec.innerHTML = html; sec.hidden = false; }
+  // One Studio link (or fallback link) -> {url, en, ar, pic} or null.
+  function resolve(l, sub) {
+    if (!l || l.off) return null;
+    if (l.showFrom && TODAY < l.showFrom) return null;
+    if (l.showUntil && TODAY > l.showUntil) return null;
+    var r = l.ref || null, url = "", en = "", ar = "", pic = null;
+    if (r && r._type) {
+      if (r._type === "event" && r.slug) url = "/events/" + encodeURIComponent(r.slug);
+      else if (r._type === "project" && r.slug) url = "/projects/" + encodeURIComponent(r.slug);
+      else if (r._type === "artist" && r.slug) url = "/artists/" + encodeURIComponent(r.slug);
+      else if (r._type === "contributePage") url = "/contribute";
+      var nm = r.title || r.name || r.heading || {};
+      en = nm.en || (r._type === "contributePage" ? "Contribute" : "");
+      ar = nm.ar || (r._type === "contributePage" ? "ساهموا" : "");
+      pic = r.cover || r.coverImage || r.photo || null;
+    }
+    if (!url) url = sub[l.url] || safeUrl(l.url);
+    if (!url) return null;
+    var lab = l.label || {};
+    en = lab.en || en || lab.ar || ar; ar = lab.ar || ar || en;
+    if (!en) return null;
+    return { url: url, en: en, ar: ar, hi: !!l.highlight, featured: !!l.featured, pic: l.image || pic };
+  }
+  function renderLink(x) {
+    if (x.featured) return featureCard({ url: x.url, pic: img(x.pic, 1000, 750), title: both(x.en, x.ar) });
+    return btn(x.url, x.en, x.ar, x.hi);
   }
 
-  function renderSections(settings) {
+  function renderPage(res) {
+    var settings = res.settings || {}, page = res.page || null;
     var social = {};
-    ((settings && settings.socialLinks) || []).forEach(function (l) { if (l && l.label && safeUrl(l.url)) social[l.label.trim().toLowerCase()] = safeUrl(l.url); });
-    var sub = {
-      MAPS: (settings && safeUrl(settings.mapsUrl)) || DEFAULT_MAPS,
-      WHATSAPP: social["whatsapp"] || DEFAULT_WHATSAPP
-    };
-    // A pinned button with the same link hides its copy below.
-    var pinned = {};
-    ((settings && settings.bioLinks) || []).forEach(function (l) { if (l && l.url) pinned[String(l.url).replace(/\/+$/, "")] = 1; });
-    document.getElementById("lkSections").innerHTML = LINK_SECTIONS.map(function (s) {
-      var items = s.links.map(function (it) { return [sub[it[0]] || it[0], it[1], it[2]]; })
-        .filter(function (it) { return !pinned[it[0].replace(/\/+$/, "")]; })
-        .map(function (it) { return btn(it[0], it[1], it[2]); }).join("");
+    (settings.socialLinks || []).forEach(function (l) { if (l && l.label && safeUrl(l.url)) social[l.label.trim().toLowerCase()] = safeUrl(l.url); });
+    var sub = { MAPS: safeUrl(settings.mapsUrl) || DEFAULT_MAPS, WHATSAPP: social["whatsapp"] || DEFAULT_WHATSAPP };
+
+    if (page && page.bio && (page.bio.en || page.bio.ar)) {
+      document.getElementById("lkBio").innerHTML = both(page.bio.en || page.bio.ar, page.bio.ar || page.bio.en);
+    }
+
+    var pinSec = document.getElementById("lkPinned");
+    var pins = ((page && page.pinned) || []).map(function (l) { return resolve(l, sub); }).filter(Boolean);
+    pinSec.innerHTML = pins.map(renderLink).join(""); pinSec.hidden = !pins.length;
+
+    var sections = (page && page.sections && page.sections.length) ? page.sections : FALLBACK_SECTIONS;
+    sections = sections.map(function (s) { return { title: s.title || {}, note: s.note, folded: s.folded, off: s.off, links: (s.links || []).slice() }; });
+    // Pages switched on with "Show on the links page" join the section of their kind.
+    function addTo(head, ar, items) {
+      if (!items || !items.length) return;
+      var s = sections.filter(function (x) { return ((x.title.en || "").trim().toLowerCase() === head.toLowerCase()); })[0];
+      if (!s) { s = { title: { en: head, ar: ar }, links: [] }; sections.push(s); }
+      items.forEach(function (it) { s.links.push({ ref: it }); });
+    }
+    addTo("Projects", "مشاريع", res.projects);
+    addTo("Artists", "فنانون", res.artists);
+
+    var seenUrl = {};
+    pins.forEach(function (x) { seenUrl[x.url.replace(/\/+$/, "")] = 1; });
+    document.getElementById("lkSections").innerHTML = sections.map(function (s) {
+      if (s.off) return "";
+      var items = s.links.map(function (l) { return resolve(l, sub); }).filter(function (x) {
+        if (!x) return false; var k = x.url.replace(/\/+$/, ""); if (seenUrl[k]) return false; seenUrl[k] = 1; return true;
+      }).map(renderLink).join("");
       if (!items) return "";
-      if (s.fold) {
-        return '<section class="lk-sec"><details class="lk-more"><summary>' + both(s.en, s.ar) + '</summary><div class="lk-list">' + items + '</div></details></section>';
-      }
-      return '<section class="lk-sec"><h2 class="lk-head">' + both(s.en, s.ar) + '</h2>' +
-        (s.note ? '<p class="lk-note">' + both(s.note[0], s.note[1]) + '</p>' : '') + items + '</section>';
+      var head = both(s.title.en || s.title.ar || "", s.title.ar || s.title.en || "");
+      if (s.folded) return '<section class="lk-sec"><details class="lk-more"><summary>' + head + '</summary><div class="lk-list">' + items + '</div></details></section>';
+      return '<section class="lk-sec"><h2 class="lk-head">' + head + '</h2>' +
+        (s.note && (s.note.en || s.note.ar) ? '<p class="lk-note">' + both(s.note.en || s.note.ar, s.note.ar || s.note.en) + '</p>' : '') + items + '</section>';
     }).join("");
-    // Social row follows the site settings where they are set there.
+
     var row = document.getElementById("lkSocial").children;
     if (social["instagram"]) row[0].href = social["instagram"];
     if (social["facebook"]) row[3].href = social["facebook"];
   }
 
-  renderSections(null); // standing links show at once, even before Sanity answers
+  renderPage({}); // standing links show at once, even before Sanity answers
 
+  var REF = '"ref": page->{ _type, title, name, heading, "slug": slug.current, cover, coverImage, photo }';
   var q = '{' +
-    '"settings": *[_type == "siteSettings"][0]{ socialLinks, bioLinks, mapsUrl },' +
-    '"events": *[_type == "event" && defined(startDateTime) && coalesce(endDateTime, startDateTime) >= $since] | order(startDateTime asc) [0...60] { _id, slug, title, eventType, startDateTime, endDateTime, timezone, recurring, recurringLabel, recurringBaseTitle, registerUrl, admissionType, ticketsUrl, cover }' +
+    '"settings": *[_type == "siteSettings"][0]{ socialLinks, mapsUrl },' +
+    '"page": *[_type == "linksPage" && _id == "linksPage"][0]{ bio, showEvents, daysAhead, pinned[]{ ..., ' + REF + ' }, sections[]{ title, note, folded, off, links[]{ ..., ' + REF + ' } } },' +
+    '"projects": *[_type == "project" && showOnLinksPage == true] | order(year desc){ _type, title, "slug": slug.current, coverImage },' +
+    '"artists": *[_type == "artist" && showOnLinksPage == true] | order(name.en asc){ _type, name, "slug": slug.current, photo },' +
+    '"events": *[_type == "event" && defined(startDateTime) && coalesce(endDateTime, startDateTime) >= $since] | order(startDateTime asc) [0...80] { _id, slug, title, eventType, startDateTime, endDateTime, timezone, recurring, recurringLabel, recurringBaseTitle, registerUrl, admissionType, ticketsUrl, cover, hideFromLinksPage, featureOnLinksPage }' +
   '}';
   var since = new Date(NOW.getTime() - 36 * 3600 * 1000).toISOString(); // a day and a half back keeps today's all-day events; stillOn() trims the rest
   var url = "https://" + PROJECT_ID + ".api.sanity.io/" + API + "/data/query/" + DATASET +
     "?query=" + encodeURIComponent(q) + "&%24since=" + encodeURIComponent(JSON.stringify(since));
   fetch(url).then(function (r) { return r.json(); }).then(function (j) {
     var res = (j && j.result) || {};
-    renderPinned(res.settings && res.settings.bioLinks);
-    renderSections(res.settings);
-    renderEvents(res.events);
+    renderPage(res);
+    renderEvents(res.events, res.page);
   }).catch(function (err) {
     console.warn("[WC] links fetch failed", err);
     document.getElementById("lkEvents").innerHTML = '<p class="lk-empty">' + both("See what's on in the full programme on our website.", "البرنامج الكامل على موقعنا.") + '</p>';
