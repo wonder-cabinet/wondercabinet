@@ -149,7 +149,8 @@
 (function () {
   var PROJECT_ID = "xdtj605l", DATASET = "production", API = "v2024-01-01";
   var HOME_TZ = "Asia/Hebron";
-  var MAX_EVENTS = 12;            // how many upcoming events to list
+  var MAX_EVENTS = 20;            // most events to list
+  var DAYS_AHEAD = 31;            // only events starting within the next month
 
   // Standing links, taken from linktr.ee/wonder.cabinet (Dec 2026).
   // [link, English, Arabic]. A section with fold:true starts closed.
@@ -223,6 +224,7 @@
     return p.year + "-" + p.month + "-" + p.day;
   }
   var NOW = new Date(), TODAY = ymd(NOW, HOME_TZ);
+  var HORIZON = new Date(NOW.getTime() + DAYS_AHEAD * 86400000);
 
   function when(doc, lang) {
     var tz = (doc.timezone || "").trim() || HOME_TZ;
@@ -261,6 +263,7 @@
     var seen = {}, list = [];
     (events || []).forEach(function (doc) {
       if (list.length >= MAX_EVENTS || !stillOn(doc)) return;
+      if (new Date(doc.startDateTime) > HORIZON) return;
       var t = (doc.title && doc.title.en) || "";
       // A recurring series (weekly yoga etc.) shows once, at its next date.
       var key = doc.recurring ? "r:" + (doc.recurringBaseTitle || t) : "e:" + doc._id;
@@ -268,7 +271,7 @@
       list.push(doc);
     });
     if (!list.length) {
-      box.innerHTML = '<p class="lk-empty">' + both("New dates are coming soon. See the full programme on our website.", "مواعيد جديدة قريباً. البرنامج الكامل على موقعنا.") + '</p>';
+      box.innerHTML = '<p class="lk-empty">' + both("Nothing in the next month yet. New dates are coming soon.", "لا مواعيد في الشهر القادم بعد. مواعيد جديدة قريباً.") + '</p>';
       return;
     }
     box.innerHTML = list.map(function (doc) {
