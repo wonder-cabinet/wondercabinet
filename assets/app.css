@@ -3673,7 +3673,7 @@ html[data-lang="ar"] .about-kicker{ text-align: right; direction: rtl; }
 .contrib-link{ display: block; width: 100%; text-decoration: none; color: inherit; }
 .contrib-text{
   margin: 0; font-family: var(--ff-sans); font-weight: 700;
-  font-size: var(--wc-title-size); line-height: 1.22; letter-spacing: 0;
+  font-size: var(--wc-title-size); line-height: 1.36; letter-spacing: 0;
   text-transform: uppercase; overflow-wrap: break-word;
 }
 .contrib-text span{
