@@ -188,6 +188,14 @@
   if (!sec) return;
   var show = function(){ sec.classList.add('is-in'); };
   if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) { show(); return; }
+  // A plain blue copy of the text sits under each highlighted line, so the
+  // words stay readable before the highlight reaches them.
+  sec.querySelectorAll('.contrib-text').forEach(function(t){
+    var g = t.cloneNode(true);
+    g.classList.add('contrib-ghost'); g.setAttribute('aria-hidden','true');
+    t.classList.add('contrib-top');
+    t.parentNode.insertBefore(g, t);
+  });
   sec.classList.add('will-draw');
   var io = new IntersectionObserver(function(es){
     es.forEach(function(e){ if (e.isIntersecting){ show(); io.disconnect(); } });
