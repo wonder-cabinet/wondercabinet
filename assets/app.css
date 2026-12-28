@@ -3683,16 +3683,16 @@ html[data-lang="ar"] .about-kicker{ text-align: right; direction: rtl; }
   -webkit-box-decoration-break: clone; box-decoration-break: clone;
 }
 .contrib-text.ar{ font-family: var(--ff-ar); font-weight: 400; font-style: italic; text-transform: none; line-height: 1.6; }
-.contrib-text.ar span{ background-position: 100% 0; }
 .contrib-link{ position: relative; }
 .contrib-ghost{ display: none; }
 .contrib-home.will-draw .contrib-ghost{ display: block; } /* the wrong language stays hidden by the !important language rules */
 .contrib-ghost span{ background: none; color: var(--ink); }
 .contrib-home.will-draw .contrib-top{ position: absolute; inset: 0; }
-.contrib-home.will-draw .contrib-top span{ background-size: 0% 100%; }
-.contrib-home.will-draw.is-in .contrib-top span{
-  background-size: 100% 100%;
-  transition: background-size 1.2s cubic-bezier(.4,0,0,1);
+.contrib-home.will-draw .contrib-top{ clip-path: inset(0 100% 0 0); }
+.contrib-home.will-draw .contrib-top.ar{ clip-path: inset(0 0 0 100%); }
+.contrib-home.will-draw.is-in .contrib-top{
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 1.3s cubic-bezier(.4,0,0,1);
 }
 .contrib-link:hover .contrib-text span{ opacity: .9; }
 .contrib-btn{ color: var(--ink); background: transparent; min-width: min(100%, 420px); }
