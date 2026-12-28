@@ -3656,3 +3656,46 @@ html[data-lang="ar"] .about-kicker{ text-align: right; direction: rtl; }
   .tpb-nav > a:not([hidden]){ padding: 0 2px; }
   .tpb-nav .lang-toggle button{ padding: 0 6px; }
 }
+
+/* ============================================================
+   CONTRIBUTE (homepage) — end of the page, above the newsletter.
+   About's type (big, bold, uppercase, edge to edge) on the page colour,
+   each line highlighted blue with cream text like the Contribute page.
+   The highlight draws in left to right once (.will-draw -> .is-in).
+   ============================================================ */
+.contrib-home{ background: var(--paper); color: var(--ink); border-top: 2px solid var(--ink); }
+.contrib-inner{ padding: 56px 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 28px; }
+.contrib-kicker{
+  margin: 0; font-family: var(--ff-sans); font-size: 12px; letter-spacing: 0;
+  text-transform: uppercase; font-weight: 700; color: var(--ink);
+}
+.contrib-kicker .ar{ font-family: var(--ff-ar); font-size: 16px; text-transform: none; }
+.contrib-link{ display: block; width: 100%; text-decoration: none; color: inherit; }
+.contrib-text{
+  margin: 0; font-family: var(--ff-sans); font-weight: 700;
+  font-size: var(--wc-title-size); line-height: 1.22; letter-spacing: 0;
+  text-transform: uppercase; overflow-wrap: break-word;
+}
+.contrib-text span{
+  color: var(--paper);
+  background: linear-gradient(var(--ink), var(--ink)) 0 0 / 100% 100% no-repeat;
+  padding: .02em .18em;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+.contrib-text.ar{ font-family: var(--ff-ar); font-weight: 400; font-style: italic; text-transform: none; line-height: 1.6; }
+.contrib-text.ar span{ background-position: 100% 0; }
+.contrib-home.will-draw .contrib-text span{ background-size: 0% 100%; color: var(--ink); }
+.contrib-home.will-draw.is-in .contrib-text span{
+  background-size: 100% 100%; color: var(--paper);
+  transition: background-size 1.1s cubic-bezier(.4,0,0,1), color .5s .45s linear;
+}
+.contrib-link:hover .contrib-text span{ opacity: .9; }
+.contrib-btn{ color: var(--ink); background: transparent; min-width: min(100%, 420px); }
+.contrib-btn:hover, .contrib-btn:focus-visible{ background: var(--ink) !important; color: var(--paper) !important; opacity: 1 !important; }
+.contrib-btn:hover *, .contrib-btn:focus-visible *{ color: var(--paper) !important; }
+html[data-lang="ar"] .contrib-inner{ align-items: flex-end; }
+html[data-lang="ar"] .contrib-kicker{ text-align: right; direction: rtl; }
+@media (max-width: 560px){
+  .contrib-inner{ padding: 48px 24px; }
+  .contrib-btn{ font-size: 24px; }
+}

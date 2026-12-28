@@ -14,7 +14,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="assets/app.css?v=127">
+<link rel="stylesheet" href="assets/app.css?v=128">
 <link rel="stylesheet" href="assets/winter-program.css?v=11">
 <link rel="stylesheet" href="assets/hover.css?v=4" />
 </head>
@@ -165,8 +165,37 @@
 
 <!-- THE TIMELINE — one continuous flow, grouped by season, sticky shrinking month heads -->
 <section class="timeline" id="timeline"></section>
+<!-- CONTRIBUTE — feature at the end of the homepage, just above the newsletter.
+     Same type as the About text, on the page colour, with the line-by-line blue
+     highlight from the Contribute page. Links to /contribute. -->
+<section class="contrib-home" id="contribute-feature">
+  <div class="contrib-inner">
+    <h2 class="contrib-kicker"><span class="en-only">Contribute</span><span class="ar-only ar" dir="rtl">ساهموا</span></h2>
+    <a class="contrib-link" href="/contribute">
+      <p class="contrib-text en-only"><span>Contribute to the development of the artistic and cultural sector in Palestine; to the empowerment of young artists, practitioners and creatives; and to the engagement and wellbeing of the local community.</span></p>
+      <p class="contrib-text ar-only ar" dir="rtl"><span>ساهموا في تطوير القطاع الفني والثقافي في فلسطين، وفي تمكين الفنانين والممارسين والمبدعين الشباب، وفي إشراك المجتمع المحلي وتعزيز رفاهه.</span></p>
+    </a>
+    <a class="ep-register contrib-btn" href="/contribute"><span class="en-only">Ways of contributing →</span><span class="ar-only ar" dir="rtl">← طرق المساهمة</span></a>
+  </div>
+</section>
 <footer class="foot" id="visit"></footer>
 <script src="assets/footer.js?v=11"></script>
+<script>
+/* Contribute feature: the blue highlight draws in left to right the first
+   time the section scrolls into view (instant with reduced motion / no IO). */
+(function(){
+  var sec = document.getElementById('contribute-feature');
+  if (!sec) return;
+  var show = function(){ sec.classList.add('is-in'); };
+  if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) { show(); return; }
+  sec.classList.add('will-draw');
+  var io = new IntersectionObserver(function(es){
+    es.forEach(function(e){ if (e.isIntersecting){ show(); io.disconnect(); } });
+  }, { threshold: 0.35 });
+  io.observe(sec);
+})();
+</script>
+
 
 <script>
 /* ============================================================
