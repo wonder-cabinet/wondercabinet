@@ -3682,7 +3682,7 @@ html[data-lang="ar"] .about-kicker{ text-align: right; direction: rtl; }
   padding: .02em .18em;
   -webkit-box-decoration-break: clone; box-decoration-break: clone;
 }
-.contrib-text.ar{ font-family: var(--ff-ar); font-weight: 400; font-style: italic; text-transform: none; line-height: 1.6; }
+.contrib-text.ar{ font-family: var(--ff-ar); font-weight: 400; font-style: italic; text-transform: none; line-height: 1.95; }
 .contrib-link{ position: relative; }
 .contrib-ghost{ display: none; }
 .contrib-home.will-draw .contrib-ghost{ display: block; } /* the wrong language stays hidden by the !important language rules */
