@@ -31,6 +31,7 @@ import {digestColorHistory} from './digestColorHistory'
 import {socialPost} from './socialPost'
 import {streamChannel} from './streamChannel'
 import {barMenuItem, barSettings} from './barMenuItem'
+import {calendarSyncState} from './calendarSyncState'
 
 export const schemaTypes = [
   // Objects
@@ -67,4 +68,5 @@ export const schemaTypes = [
   streamChannel,
   barMenuItem,
   barSettings,
+  calendarSyncState,
 ]

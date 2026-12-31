@@ -7,6 +7,7 @@
 // re-fetches the full ICS feed and reconciles from scratch, so there's no
 // separate "process this one change" code path to maintain.
 import { main as runCalendarSync } from "../scripts/calendar-sync.mjs";
+import { runPush } from "../scripts/calendar-push.mjs";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -32,6 +33,7 @@ export default async function handler(req, res) {
 
   try {
     await runCalendarSync();
+    await runPush(); // a new entry gets its event page link, and so on
     res.status(200).json({ ok: true });
   } catch (err) {
     console.error("calendar-webhook: sync failed", err);

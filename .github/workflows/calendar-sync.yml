@@ -26,3 +26,8 @@ jobs:
         env:
           SANITY_TOKEN: ${{ secrets.SANITY_TOKEN }}
         run: node scripts/calendar-sync.mjs
+
+      # Website -> calendar. Runs on Vercel, which holds the Google key.
+      - name: Send website changes to the calendar
+        continue-on-error: true
+        run: curl -fsS --max-time 60 -X POST https://www.wondercabinet.space/api/calendar-push
