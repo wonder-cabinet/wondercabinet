@@ -133,8 +133,9 @@
   padding-block:8px 18px; padding-inline:var(--wp-rail-start) var(--wp-pad);
   overflow-x:auto; overscroll-behavior-x:contain;
   scroll-snap-type:x mandatory; scroll-padding-inline:var(--wp-rail-start) var(--wp-pad);
-  scrollbar-width:thin; scrollbar-color:currentColor transparent;
+  scrollbar-width:none;
 }
+.wp-rail::-webkit-scrollbar{ display:none; }
 .wp-rail__item{ flex:0 0 calc((100% - var(--wp-gap)) / 2); min-width:0; display:flex; scroll-snap-align:start; }
 /* three or more: narrow the cards so the next one peeks in */
 .wp-rail:has(> :nth-child(3)) > .wp-rail__item{ flex-basis:calc((100% - var(--wp-gap)) / 2.25); }
