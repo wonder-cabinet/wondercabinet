@@ -1461,8 +1461,6 @@ html[data-lang="ar"] .ar-only{ direction: rtl; }
 }
 .tl-row:hover{ background: color-mix(in oklab, var(--ink) 6%, transparent); }
 .tl-row:hover .tl-name{ text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
-.tl-row.is-past{ opacity: .68; }
-.tl-row.is-past:hover{ opacity: 1; }
 
 .tl-date{ display: flex; flex-direction: column; line-height: 1; }
 .tl-day{
@@ -1540,7 +1538,7 @@ html[data-lang="ar"] .ar-only{ direction: rtl; }
 .tl-recurring{ background: transparent; color: var(--ink); border-style: dashed; }
 .tl-rsvp{ background: var(--ink); color: var(--bg); }
 .tl-free{ background: transparent; color: var(--ink); }
-.tl-past{ background: transparent; color: var(--ink); border-style: dotted; opacity: .8; }
+.tl-past{ background: transparent; color: var(--ink); border-style: dotted; }
 
 /* Past-history reveal — sits ABOVE the topbar, collapsed to zero height
    at rest, so the page looks completely normal until the user scrolls up
