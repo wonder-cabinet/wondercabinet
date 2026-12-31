@@ -270,6 +270,7 @@ export const event = defineType({
     // "an editor hand-edited this in Studio" (both look like "differs from
     // the calendar" otherwise) so a hand edit never gets silently reverted
     // on the next hourly run. Never edit these by hand.
+    defineField({name: 'calendarEndAssumed', title: 'Calendar sync: end time is only assumed', type: 'boolean', hidden: true}),
     defineField({name: 'calendarSyncTitleEn', title: 'Calendar sync: last title (EN)', type: 'string', hidden: true}),
     defineField({name: 'calendarSyncTitleAr', title: 'Calendar sync: last title (AR)', type: 'string', hidden: true}),
     defineField({name: 'calendarSyncBodyEn', title: 'Calendar sync: last body (EN)', type: 'text', hidden: true}),

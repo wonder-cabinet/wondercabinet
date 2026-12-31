@@ -10,8 +10,10 @@
 //  - Window: events starting from 7 days ago to +180 days are considered for
 //    one-off create/patch. Recurring masters always get their *next* upcoming
 //    occurrence recomputed, regardless of window.
-//  - All-day / date-only events are skipped (exhibitions are managed by hand
-//    as `project` documents).
+//  - All-day / date-only entries are never published by the sync, because the
+//    calendar also holds internal ones ("WC off", a photoshoot). A new
+//    upcoming one becomes a DRAFT in Sanity, once, for an editor to finish
+//    and publish or discard. Once linked, its date follows the calendar.
 //  - STATUS:CANCELLED events are skipped.
 //  - Recurring (RRULE) events collapse to a single Sanity doc keyed by the
 //    *master* UID — unless that doc has "Each occurrence is its own episode"
@@ -38,7 +40,12 @@
 //    artist's bio once created (that's the Studio's job from then on).
 //  - Docs that have a googleCalendarEventId, a future startDateTime, and
 //    whose UID no longer appears *anywhere* in the raw feed (even in a
-//    skipped/all-day/cancelled event) get a warning logged. Never deleted.
+//    skipped/all-day/cancelled event) get a warning. Never deleted.
+//  - An event deleted (or unpublished) in Sanity is not recreated while its
+//    calendar entry still exists; that gets a warning too.
+//  - Warnings and waiting drafts are listed in the `calendarSyncState` doc
+//    ("Calendar sync" in Studio).
+//  - The other direction (website -> calendar) is scripts/calendar-push.mjs.
 //
 // Usage:
 //   node scripts/calendar-sync.mjs                 # live run, needs SANITY_TOKEN
@@ -272,7 +279,7 @@ function parseOneVEvent(propLines) {
   const dtend = props.DTEND ? parseDtProperty(props.DTEND) : null;
   const status = props.STATUS ? props.STATUS.value.trim().toUpperCase() : "CONFIRMED";
   const summary = props.SUMMARY ? unescapeIcsText(props.SUMMARY.value.trim()) : "";
-  const description = props.DESCRIPTION ? unescapeIcsText(props.DESCRIPTION.value) : "";
+  const description = props.DESCRIPTION ? unescapeIcsText(props.DESCRIPTION.value).replace(EVENT_PAGE_LINE_RE, "") : "";
   const rrule = props.RRULE ? props.RRULE.value.trim() : null;
   const isOverrideInstance = !!props["RECURRENCE-ID"];
   return { uid, dtstart, dtend, status, summary, description, rrule, isOverrideInstance };
@@ -779,6 +786,33 @@ function titlesLikelyMatch(a, b) {
   return overlap > 0.6;
 }
 
+// titlesLikelyMatch, but words that many titles share don't count on their
+// own: "Live Performance: A" and "Live Performance: B" on one date are two
+// events. Used wherever a wrong match would link the wrong calendar entry.
+const GENERIC_WORDS = new Set("a an and at by dj film in live concert event listening of on performance screening session set the to w wc with wonder cabinet workshop postponed".split(" "));
+export function sameEventTitle(a, b) {
+  if (!titlesLikelyMatch(a, b)) return false;
+  const da = [...titleTokens(a)].filter((t) => !GENERIC_WORDS.has(t));
+  const db = new Set([...titleTokens(b)].filter((t) => !GENERIC_WORDS.has(t)));
+  if (!da.length || !db.size) return normalizeTitle(a) === normalizeTitle(b);
+  return da.some((t) => db.has(t));
+}
+
+// The line calendar-push.mjs adds to a calendar entry's description. Removed
+// before the description is parsed, so it never ends up in the event's text.
+export const EVENT_PAGE_LINE_RE = /(?:\s|<br\s*\/?>)*Event page:\s*(?:<a\b[^>]*>[\s\S]*?<\/a>|https?:\/\/[^\s<]+)/gi;
+
+// Length given to a calendar entry whose event has no end time on the website
+// (Google needs one). `calendarEndAssumed` on the doc marks it, so the pull
+// doesn't show that made-up end on the site.
+export const ASSUMED_DURATION_MS = 60 * 60 * 1000;
+
+export function parseCalendarTitle(summary, description) {
+  const structured = parseStructuredDescription(description || "");
+  const parsed = structured && structured.en.title ? structured : parseFreeform(summary, description || "");
+  return (parsed.en.title || summary || "").trim();
+}
+
 function calendarDate(iso) {
   return iso.slice(0, 10); // YYYY-MM-DD — datetimes are stored in Hebron wall-clock already
 }
@@ -815,7 +849,7 @@ async function fetchExistingEvents() {
     return JSON.parse(fs.readFileSync(SANITY_SNAPSHOT, "utf8"));
   }
   return sanityQuery(
-    '*[_type=="event"]{_id,title,slug,startDateTime,endDateTime,googleCalendarEventId,eventType,recurring,recurringLabel,recurringBaseTitle,separateEpisodes,episodeIdsCreated,location,admissionType,registerUrl,streamChannel,colorTheme,body,neverHighlighted,"relatedArtistRefs":relatedArtists[]._ref,calendarSyncTitleEn,calendarSyncTitleAr,calendarSyncBodyEn,calendarSyncBodyAr}'
+    '*[_type=="event"]{_id,title,slug,startDateTime,endDateTime,googleCalendarEventId,eventType,recurring,recurringLabel,recurringBaseTitle,separateEpisodes,episodeIdsCreated,location,admissionType,registerUrl,streamChannel,colorTheme,body,neverHighlighted,"relatedArtistRefs":relatedArtists[]._ref,calendarSyncTitleEn,calendarSyncTitleAr,calendarSyncBodyEn,calendarSyncBodyAr,calendarEndAssumed}'
   );
 }
 
@@ -825,6 +859,29 @@ async function fetchExistingArtists() {
   if (SANITY_SNAPSHOT) return []; // dry-run/local test path — no artist linking without live data
   const docs = await sanityQuery('*[_type=="artist"]{_id, "nameEn": name.en}');
   return (docs || []).map((d) => ({ _id: d._id, nameEn: d.nameEn || "" }));
+}
+
+// Bookkeeping between runs. allDayOffered: all-day calendar ids that already
+// got a draft (so a discarded one stays gone). knownIds: calendar ids that
+// have had a published doc (so a deleted event isn't recreated).
+async function fetchSyncState() {
+  if (SANITY_SNAPSHOT) return {};
+  return (await sanityQuery('*[_id=="calendarSyncState"][0]{allDayOffered,knownIds,messages}')) || {};
+}
+
+// Titles of all-day drafts still waiting for an editor. Drafts are only
+// visible with the token.
+async function fetchWaitingDrafts(ids) {
+  if (!TOKEN || !ids.length) return [];
+  const q = encodeURIComponent('*[_type=="event" && _id in path("drafts.**") && googleCalendarEventId in $ids]{googleCalendarEventId,"t":title.en,startDateTime}');
+  const url = `https://${PROJECT_ID}.api.sanity.io/${API_VERSION}/data/query/${DATASET}?query=${q}&%24ids=${encodeURIComponent(JSON.stringify(ids))}&perspective=raw`;
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${TOKEN}` } });
+  if (!res.ok) throw new Error(`Sanity draft query failed: ${res.status}`);
+  return (await res.json()).result || [];
+}
+
+function sameList(a, b) {
+  return JSON.stringify(a || []) === JSON.stringify(b || []);
 }
 
 function randomKey() {
@@ -869,6 +926,7 @@ async function fetchExistingIssues() {
   // for that week (kept or since removed) — see main()'s weekly-issue pass
   // for how it's used to add newly-created events without re-adding ones an
   // editor deliberately removed.
+  if (SANITY_SNAPSHOT) return new Map();
   const docs = await sanityQuery('*[_type=="weeklyIssue"]{_id, eventsAutoAssigned, eventsEverAssigned, "eventRefs": events[]._ref}');
   const byId = new Map();
   for (const d of docs || []) {
@@ -1013,6 +1071,86 @@ function planEpisodeSeries({ ev, master, gcalId, enTitle, arTitle, enBody, arBod
 }
 
 // ---------------------------------------------------------------------------
+// All-day entries — see the rules at the top of this file.
+// ---------------------------------------------------------------------------
+function hebronMidnight(dateOnly) {
+  const [y, mo, da] = dateOnly.split("-").map(Number);
+  return wallClockToHebronIso(y, mo, da, 0, 0, 0);
+}
+
+function dayBefore(dateOnly) {
+  return new Date(Date.parse(`${dateOnly}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
+}
+
+function planAllDay({ ev, now, windowEnd, byGcalId, adoptionCandidates, allDayOffered, knownIds, matchedDocIds, mutations, actions }) {
+  const gcalId = ev.uid.replace(/@google\.com$/i, "");
+  const date = ev.dtstart.dateOnly;
+  // Google's end date is exclusive; the site shows the last day itself.
+  const lastDay = ev.dtend?.dateOnly ? dayBefore(ev.dtend.dateOnly) : date;
+  const enTitle = parseCalendarTitle(ev.summary, ev.description);
+  const add = (action, id, notes) => actions.push({ action, id, title: enTitle, date, notes });
+
+  const linked = byGcalId.get(gcalId);
+  if (linked) {
+    matchedDocIds.add(linked._id);
+    const oldDate = linked.startDateTime && calendarDate(utcToHebronIso(isoToUtcDate(linked.startDateTime)));
+    if (!oldDate || oldDate === date || isoToUtcDate(linked.startDateTime) <= now) {
+      add("OK", linked._id, "all-day entry, linked");
+      return;
+    }
+    // The date moved on the calendar. Move the event, keeping the website's hours.
+    const shift = Date.parse(`${date}T00:00:00Z`) - Date.parse(`${oldDate}T00:00:00Z`);
+    const move = (iso) => {
+      const p = hebronLocalParts(isoToUtcDate(iso));
+      const d = new Date(Date.UTC(p.y, p.mo - 1, p.da) + shift);
+      return wallClockToHebronIso(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), p.h, p.mi, p.s);
+    };
+    const set = { startDateTime: move(linked.startDateTime) };
+    if (linked.endDateTime) set.endDateTime = move(linked.endDateTime);
+    mutations.push({ patch: { id: linked._id, set } });
+    add("PATCH", linked._id, "all-day entry moved to another date");
+    return;
+  }
+
+  if (ev.rrule || hebronMidnight(lastDay) < utcToHebronIso(now).slice(0, 10) || isoToUtcDate(hebronMidnight(date)) > windowEnd) {
+    add("SKIP", "-", "all-day entry, recurring or outside the window");
+    return;
+  }
+
+  const i = adoptionCandidates.findIndex((c) => calendarDate(utcToHebronIso(isoToUtcDate(c.startDateTime))) === date && sameEventTitle(c.title?.en, enTitle));
+  if (i !== -1) {
+    const [doc] = adoptionCandidates.splice(i, 1);
+    matchedDocIds.add(doc._id);
+    byGcalId.set(gcalId, doc);
+    mutations.push({ patch: { id: doc._id, set: { googleCalendarEventId: gcalId, calendarSyncTitleEn: enTitle } } });
+    add("ADOPT+PATCH", doc._id, "all-day entry linked to the event already on the website");
+    return;
+  }
+
+  if (allDayOffered.has(gcalId) || knownIds.has(gcalId)) {
+    add("OK", "-", "all-day entry, draft was already offered");
+    return;
+  }
+
+  const docId = buildDocId(enTitle, hebronMidnight(date), { recurring: false });
+  const doc = {
+    _id: `drafts.${docId}`,
+    _type: "event",
+    title: { _type: "localeString", en: enTitle },
+    slug: { _type: "slug", current: docId },
+    startDateTime: hebronMidnight(date),
+    googleCalendarEventId: gcalId,
+    calendarSyncTitleEn: enTitle,
+  };
+  const eventType = inferEventType(enTitle);
+  if (eventType) doc.eventType = eventType;
+  if (lastDay !== date) doc.endDateTime = hebronMidnight(lastDay);
+  mutations.push({ createIfNotExists: doc });
+  allDayOffered.add(gcalId);
+  add("DRAFT", doc._id, "all-day entry saved as a draft for an editor");
+}
+
+// ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
 
@@ -1055,6 +1193,10 @@ async function main() {
   const actions = []; // {action, id, title, date, notes}
   const mutations = [];
   const matchedDocIds = new Set(); // docs touched this run, for the "removed" pass
+  const state = await fetchSyncState();
+  const allDayOffered = new Set(state.allDayOffered || []);
+  const knownIds = new Set(state.knownIds || []);
+  const messages = []; // plain sentences for the "Calendar sync" page in Studio
 
   for (const ev of rawEvents) {
     if (!ev.uid || !ev.dtstart) continue;
@@ -1067,7 +1209,7 @@ async function main() {
       continue;
     }
     if (ev.dtstart.isDateOnly) {
-      actions.push({ action: "SKIP", id: "-", title: ev.summary, date: ev.dtstart.dateOnly, notes: "all-day/date-only (managed as project)" });
+      planAllDay({ ev, now, windowEnd, byGcalId, adoptionCandidates, allDayOffered, knownIds, matchedDocIds, mutations, actions });
       continue;
     }
 
@@ -1160,8 +1302,14 @@ async function main() {
       matchedDocIds.add(doc._id);
       const patch = {};
       if (doc.startDateTime !== startIso) patch.startDateTime = startIso;
-      if (endIso && doc.endDateTime !== endIso) patch.endDateTime = endIso;
-      if (adopted) patch.googleCalendarEventId = gcalId;
+      const endIsAssumed = doc.calendarEndAssumed && endIso && isoToUtcDate(endIso) - isoToUtcDate(startIso) === ASSUMED_DURATION_MS;
+      if (endIso && !endIsAssumed && doc.endDateTime !== endIso) patch.endDateTime = endIso;
+      if (adopted) {
+        patch.googleCalendarEventId = gcalId;
+        // Remember the calendar's own title, so the website's (which may
+        // differ) counts as an edit and is not replaced on a later run.
+        patch.calendarSyncTitleEn = enTitle;
+      }
       // Fill an EMPTY recurrence label from the calendar's repeat rule; never
       // touch one an editor has set.
       if (isRecurring && !doc.recurringLabel?.en && !doc.recurringLabel?.ar) {
@@ -1214,7 +1362,10 @@ async function main() {
         // to ever apply the calendar's (or any later) update. Confirmed
         // bug via "Live Show: ABUL3EES" (2026-08-13): body stuck null on
         // the site despite calendarSyncBodyEn/Ar already holding real text.
-        const newBaseline = hasBaseline ? calendarValue : (baseline ?? null);
+        // A non-empty value that differs from the calendar on the first run is
+        // an editor's text: store the calendar's as the baseline, or the next
+        // run would see "untouched" and overwrite it.
+        const newBaseline = hasBaseline || currentValue ? calendarValue : null;
         if (doc[baselineField] !== newBaseline) patch[baselineField] = newBaseline;
       }
       if (!adopted) {
@@ -1324,6 +1475,12 @@ async function main() {
       continue;
     }
 
+    if (knownIds.has(gcalId)) {
+      actions.push({ action: "WARNING", id: gcalId, title: enTitle, date: startIso.slice(0, 10), notes: "was on the website and removed there; still on the calendar. NOT recreating." });
+      messages.push(`"${enTitle}" (${startIso.slice(0, 10)}) was removed from the website but is still on the calendar.`);
+      continue;
+    }
+
     // --- create new doc ---
     const docId = buildDocId(enTitle, startIso, { recurring: isRecurring });
     const doc2 = {
@@ -1381,6 +1538,9 @@ async function main() {
       date: doc.startDateTime.slice(0, 10),
       notes: `googleCalendarEventId "${doc.googleCalendarEventId}" no longer found in the feed — event may have been deleted/cancelled on the calendar. NOT auto-deleting.`,
     });
+    // An entry the website just created takes a while to reach the feed, so
+    // only tell editors about one that was in the feed before.
+    if (knownIds.has(doc.googleCalendarEventId)) messages.push(`"${doc.title?.en || "(untitled)"}" (${doc.startDateTime.slice(0, 10)}) was removed from the calendar but is still on the website.`);
   }
 
   // --- weekly-issue auto-creation pass ---
@@ -1457,6 +1617,24 @@ async function main() {
     }
   }
 
+  // --- bookkeeping for the next run, and the list editors see in Studio ---
+  // Known = has had a published doc AND has been seen in the feed. Kept while
+  // either side still has it.
+  for (const id of byGcalId.keys()) if (allFeedUids.has(id)) knownIds.add(id);
+  const nextKnown = [...knownIds].filter((id) => allFeedUids.has(id) || isoToUtcDate(byGcalId.get(id)?.startDateTime || 0) > now).sort();
+  const nextOffered = [...allDayOffered].filter((id) => allFeedUids.has(id)).sort();
+  const newDrafts = mutations.filter((m) => m.createIfNotExists?._id?.startsWith("drafts.")).map((m) => m.createIfNotExists);
+  const waiting = [
+    ...(await fetchWaitingDrafts(nextOffered)),
+    ...newDrafts.map((d) => ({ t: d.title.en, startDateTime: d.startDateTime })),
+  ].filter((d) => d.startDateTime && isoToUtcDate(d.startDateTime) > addUtcDays(now, -1));
+  for (const d of waiting) messages.push(`Draft to finish or discard: "${d.t}" (${d.startDateTime.slice(0, 10)}), an all-day entry on the calendar.`);
+  messages.sort();
+  if (!sameList(state.knownIds, nextKnown) || !sameList(state.allDayOffered, nextOffered) || !sameList(state.messages, messages)) {
+    mutations.push({ createIfNotExists: { _id: "calendarSyncState", _type: "calendarSyncState" } });
+    mutations.push({ patch: { id: "calendarSyncState", set: { knownIds: nextKnown, allDayOffered: nextOffered, messages } } });
+  }
+
   printTable(actions);
 
   const counts = actions.reduce((acc, a) => {
@@ -1521,4 +1699,4 @@ if (isDirectRun) {
   });
 }
 
-export { main };
+export { main, utcToHebronIso, calendarDate };

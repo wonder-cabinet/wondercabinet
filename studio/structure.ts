@@ -32,6 +32,9 @@ export const structure = (S: StructureBuilder) =>
                     .filter('_type == "event"')
                     .defaultOrdering([{field: 'startDateTime', direction: 'desc'}])
                 ),
+              S.listItem()
+                .title('Calendar sync')
+                .child(S.document().schemaType('calendarSyncState').documentId('calendarSyncState')),
               S.divider(),
               ...EVENT_TYPES.map(({value, label}) =>
                 S.listItem()

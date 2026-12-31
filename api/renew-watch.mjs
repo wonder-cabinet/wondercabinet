@@ -21,6 +21,7 @@
 import { getGoogleAccessToken } from "../lib/google-auth.mjs";
 import { sanityQuery } from "../lib/sanity-client.mjs";
 import { registerWatch } from "./setup-watch.mjs";
+import { runPush } from "../scripts/calendar-push.mjs";
 
 const RENEW_BUFFER_MS = 24 * 60 * 60 * 1000; // renew if expiring within 24h
 
@@ -32,6 +33,13 @@ export default async function handler(req, res) {
   if (process.env.CRON_SECRET && auth !== `Bearer ${process.env.CRON_SECRET}`) {
     res.status(401).json({ error: "Unauthorized" });
     return;
+  }
+
+  // Daily full check of website -> calendar. Its problems must not stop the renewal.
+  try {
+    await runPush();
+  } catch (err) {
+    console.error("renew-watch: calendar push failed (continuing)", err);
   }
 
   try {
